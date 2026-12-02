@@ -63,3 +63,16 @@ describe("semanasDelMes", () => {
     expect(semanasDelMes(2027, 1)[0][0]).toBe(1);
   });
 });
+
+import { fechasEnRango } from "../fechas";
+describe("fechasEnRango", () => {
+  it("salta fines de semana y festivos", () => {
+    // 4-15 dic 2026: 8 dic festivo, 5-6 y 12-13 fin de semana
+    const f = fechasEnRango("2026-12-04", "2026-12-15", { saltarFinDeSemana: true, festivos: ["2026-12-08"] });
+    expect(f).toEqual(["2026-12-04", "2026-12-07", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15"]);
+  });
+  it("incluye todos los días si no se pide saltar", () => {
+    expect(fechasEnRango("2026-12-30", "2027-01-02")).toHaveLength(4);
+    expect(fechasEnRango("2026-12-05", "2026-12-01")).toEqual([]);
+  });
+});

@@ -1,13 +1,50 @@
 import { useState } from "react";
 import SelectorMes from "./SelectorMes";
-import { DIAS_CORTOS, isoDesdePartes, semanasDelMes } from "./utils/fechas";
+import { DIAS_CORTOS, fechasEnRango, isoDesdePartes, semanasDelMes } from "./utils/fechas";
 import { TIPOS_AUSENCIA, colorChipAusencia, colorFondoAusencia, etiquetaAusencia } from "./utils/ausenciasColor";
 
-function AusenciasTab({ empleados, ausencias, setAusencias }) {
+function AusenciasTab({ empleados, ausencias, setAusencias, festivos = [] }) {
   const [empleadoId, setEmpleadoId] = useState("");
   const [mes, setMes] = useState(new Date().getMonth());
   const [anio, setAnio] = useState(new Date().getFullYear());
   const [tipo, setTipo] = useState("VACACIONES");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [saltarFinde, setSaltarFinde] = useState(true);
+  const [saltarFestivos, setSaltarFestivos] = useState(true);
+
+  const fechasRango = fechasEnRango(desde, hasta, {
+    saltarFinDeSemana: saltarFinde,
+    festivos: saltarFestivos ? festivos : [],
+  });
+
+  function marcarRango() {
+    if (!empleadoId || fechasRango.length === 0) return;
+    const set = new Set(fechasRango);
+    const yaHay = ausencias.filter((a) => a.empleadoId === empleadoId && set.has(a.fecha)).length;
+    const aviso = `Se marcarán ${fechasRango.length} días como "${etiquetaAusencia(tipo)}".` +
+      (yaHay ? `\n${yaHay} de esos días ya tenían una ausencia y se cambiarán.` : "") + "\n\n¿Continuar?";
+    if (!window.confirm(aviso)) return;
+    setAusencias((prev) => [
+      ...prev.filter((a) => !(a.empleadoId === empleadoId && set.has(a.fecha))),
+      ...fechasRango.map((fecha) => ({ id: crypto.randomUUID(), empleadoId, fecha, tipo })),
+    ]);
+    const primera = new Date(fechasRango[0] + "T00:00");
+    setMes(primera.getMonth());
+    setAnio(primera.getFullYear());
+  }
+
+  function quitarRango() {
+    if (!empleadoId) return;
+    const todas = new Set(fechasEnRango(desde, hasta));
+    const n = ausencias.filter((a) => a.empleadoId === empleadoId && todas.has(a.fecha)).length;
+    if (n === 0) {
+      alert("No hay ausencias en esas fechas.");
+      return;
+    }
+    if (!window.confirm(`Se quitarán ${n} ausencias entre esas fechas. ¿Continuar?`)) return;
+    setAusencias((prev) => prev.filter((a) => !(a.empleadoId === empleadoId && todas.has(a.fecha))));
+  }
 
   // Clic en un día: si no hay ausencia se crea; si es del mismo tipo se quita;
   // si es de otro tipo se cambia al tipo seleccionado.
@@ -29,6 +66,7 @@ function AusenciasTab({ empleados, ausencias, setAusencias }) {
   const recuento = Object.keys(TIPOS_AUSENCIA)
     .map((t) => [t, delMes.filter((a) => a.tipo === t).length])
     .filter(([, n]) => n > 0);
+  const empleado = empleados.find((e) => e.id === empleadoId);
   const diasVacacionesAnio = ausencias.filter(
     (a) => a.empleadoId === empleadoId && a.tipo === "VACACIONES" && a.fecha.startsWith(String(anio))
   ).length;
@@ -80,6 +118,43 @@ function AusenciasTab({ empleados, ausencias, setAusencias }) {
         </div>
       </div>
 
+      {empleadoId && (
+        <div className="panel">
+          <div className="panel-title">Marcar varios días de una vez</div>
+          <div className="form-row">
+            <label className="field">
+              Desde
+              <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            </label>
+            <label className="field">
+              Hasta
+              <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />
+            </label>
+            <div className="field">
+              &nbsp;
+              <div className="row">
+                <label className="check">
+                  <input type="checkbox" checked={saltarFinde} onChange={(e) => setSaltarFinde(e.target.checked)} />
+                  Sin sábados ni domingos
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={saltarFestivos} onChange={(e) => setSaltarFestivos(e.target.checked)} />
+                  Sin festivos
+                </label>
+              </div>
+            </div>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" onClick={marcarRango} disabled={fechasRango.length === 0}>
+              Marcar {fechasRango.length || ""} días como {etiquetaAusencia(tipo).toLowerCase()}
+            </button>
+            <button className="btn btn-danger" onClick={quitarRango} disabled={!desde || !hasta}>
+              Quitar ausencias del rango
+            </button>
+          </div>
+        </div>
+      )}
+
       <p className="muted">
         {empleadoId
           ? "Pulsa un día para marcarlo. Pulsar de nuevo lo quita; si el día ya tiene otro tipo, se cambia al seleccionado."
@@ -96,7 +171,19 @@ function AusenciasTab({ empleados, ausencias, setAusencias }) {
             </span>
           ))}
           <span className="muted" style={{ marginLeft: "auto" }}>
-            Vacaciones en {anio}: <b>{diasVacacionesAnio}</b> días
+            Vacaciones en {anio}: <b>{diasVacacionesAnio}</b>
+            {empleado?.diasVacaciones != null ? (
+              <>
+                {" "}de {empleado.diasVacaciones} días ·{" "}
+                <b className={empleado.diasVacaciones - diasVacacionesAnio < 0 ? "texto-error" : ""}>
+                  {empleado.diasVacaciones - diasVacacionesAnio >= 0
+                    ? `quedan ${empleado.diasVacaciones - diasVacacionesAnio}`
+                    : `${diasVacacionesAnio - empleado.diasVacaciones} de más`}
+                </b>
+              </>
+            ) : (
+              " días"
+            )}
           </span>
         </div>
       )}

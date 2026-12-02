@@ -9,6 +9,8 @@ import { formatoFechaISO, getISOWeekNumber, lunesDeSemana } from "./utils/fechas
 import { descargarCSV } from "./utils/csv";
 import { formatoHoras, horaToMinutos, horasEmpleadoEnRango, parseHoras } from "./utils/horas";
 import { MENSAJES_ERROR, copiarSemana, textoTramos, validarTurno } from "./utils/turnos";
+import { calcularCobertura } from "./utils/cobertura";
+import { enlaceWhatsApp, textoHorarioSemana } from "./utils/mensajes";
 
 const HORA_INICIO = 6;
 const HORA_FIN = 23; // exclusiva
@@ -38,6 +40,7 @@ function PlanningTab({
   planningFecha,
   setPlanningFecha,
   plantillas = [],
+  ajustesTienda = null,
 }) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
   
@@ -51,6 +54,8 @@ function PlanningTab({
   const [portapapeles, setPortapapeles] = useState(null);
   // Última copia de semana, para poder deshacerla: { ids, saltados }
   const [ultimaCopia, setUltimaCopia] = useState(null);
+  // Turno que se está editando (se carga en el panel "Añadir turno")
+  const [editTurno, setEditTurno] = useState(null);
   
   const semanaISO = getISOWeekNumber(planningFecha);
 
@@ -194,8 +199,37 @@ function handleAddNotaGlobalDia() {
     setUltimaCopia(null);
   }
 
+  function cargarParaEditar(t) {
+    setEditTurno(t);
+    setEmpleadoIdSel(t.empleadoId);
+    setInicio(t.inicio);
+    setFin(t.fin);
+  }
+
+  function cancelarEdicion() {
+    setEditTurno(null);
+    setInicio("");
+    setFin("");
+  }
+
+  function guardarEdicion() {
+    const cambiado = { ...editTurno, empleadoId: empleadoIdSel, inicio, fin };
+    const otros = turnos.filter((t) => t.id !== editTurno.id);
+    const error = validarTurno(cambiado, { turnos: otros, ausencias, festivos: festivosLista });
+    if (error) {
+      alert(MENSAJES_ERROR[error]);
+      return;
+    }
+    setTurnos((prev) => prev.map((t) => (t.id === editTurno.id ? cambiado : t)));
+    cancelarEdicion();
+  }
+
   function handleAddTurno() {
     if (!empleadoIdSel || !inicio || !fin) return;
+    if (editTurno) {
+      guardarEdicion();
+      return;
+    }
     if (crearTurnos(empleadoIdSel, fechaISOActual, [{ inicio, fin }])) {
       setInicio("");
       setFin("");
@@ -218,6 +252,7 @@ function handleAddNotaGlobalDia() {
   function handleDeleteTurno(id) {
     if (!window.confirm("¿Borrar este turno?")) return;
     setTurnos((prev) => prev.filter((t) => t.id !== id));
+    if (editTurno?.id === id) cancelarEdicion();
   }
 
   
@@ -283,6 +318,27 @@ function exportarVistaSemanalACSV() {
         .join(", ")
     : "";
   const empleadoSel = empleados.find((e) => e.id === empleadoIdSel);
+
+  // Cobertura mínima (personas a la vez dentro del horario de apertura)
+  const coberturaActiva = !!ajustesTienda?.coberturaActiva;
+  const coberturaDe = (iso) =>
+    coberturaActiva && !festivosLista.includes(iso)
+      ? calcularCobertura(
+          turnos.filter((t) => t.fecha === iso),
+          ajustesTienda
+        )
+      : { tramos: [], huecos: [] };
+  const coberturaHoy = coberturaDe(fechaISOActual);
+
+  function enviarHorario(emp) {
+    const texto = textoHorarioSemana(emp, diasSemana, {
+      turnos,
+      ausencias,
+      festivos: festivosLista,
+      numeroSemana: semanaISO,
+    });
+    window.open(enlaceWhatsApp(emp.telefono, texto), "_blank", "noopener");
+  }
 
   return (
     <section className="app-tab">
@@ -350,6 +406,20 @@ function exportarVistaSemanalACSV() {
 
       {esFestivo && <div className="banner banner--festivo">🎉 Día festivo: no se pueden añadir turnos.</div>}
 
+      {coberturaHoy.huecos.length > 0 && (
+        <div className="banner banner--aviso">
+          ⚠ Falta gente:{" "}
+          {coberturaHoy.huecos.map((h, i) => (
+            <span key={i}>
+              <b>
+                {h.inicio}–{h.fin}
+              </b>{" "}
+              ({h.personas} de {ajustesTienda.minimo}){i < coberturaHoy.huecos.length - 1 ? "," : ""}
+            </span>
+          ))}
+        </div>
+      )}
+
       {notaGlobalDelDia && <div className="banner banner--nota">📌 Nota del día: {notaGlobalDelDia.texto}</div>}
 
       {verSemana && (
@@ -380,11 +450,17 @@ function exportarVistaSemanalACSV() {
                         title="Ir a este día"
                       >
                         {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][idx]}
+                        {coberturaDe(iso).huecos.length > 0 && (
+                          <span className="aviso-dia" title="Falta gente en alguna franja">
+                            {" "}⚠
+                          </span>
+                        )}
                         <br />
                         <span className="muted">{d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })}</span>
                       </th>
                     );
                   })}
+                  <th title="Enviar a cada empleado su horario de la semana">Enviar</th>
                 </tr>
               </thead>
               <tbody>
@@ -422,6 +498,15 @@ function exportarVistaSemanalACSV() {
                         </td>
                       );
                     })}
+                    <td>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => enviarHorario(emp)}
+                        title={emp.telefono ? `Enviar por WhatsApp a ${emp.telefono}` : "Enviar por WhatsApp (elige el contacto)"}
+                      >
+                        💬
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -431,7 +516,9 @@ function exportarVistaSemanalACSV() {
       )}
 
       <div className="panel">
-        <div className="panel-title">Añadir turno</div>
+        <div className="panel-title">
+          {editTurno ? `Editar turno del ${formatoFechaHumana(new Date(editTurno.fecha + "T00:00"))}` : "Añadir turno"}
+        </div>
         <div className="form-row">
           <label className="field">
             Empleado
@@ -452,12 +539,21 @@ function exportarVistaSemanalACSV() {
             Fin
             <input type="time" value={fin} onChange={(e) => setFin(e.target.value)} />
           </label>
-          <button className="btn btn-primary" onClick={handleAddTurno} disabled={esFestivo || !empleadoIdSel || !inicio || !fin}>
-            Añadir turno
+          <button
+            className="btn btn-primary"
+            onClick={handleAddTurno}
+            disabled={(!editTurno && esFestivo) || !empleadoIdSel || !inicio || !fin}
+          >
+            {editTurno ? "Guardar cambios" : "Añadir turno"}
           </button>
+          {editTurno && (
+            <button className="btn" onClick={cancelarEdicion}>
+              Cancelar
+            </button>
+          )}
         </div>
 
-        {plantillas.length > 0 && (
+        {!editTurno && plantillas.length > 0 && (
           <div className="plantillas-row">
             <span className="muted">Plantillas{empleadoSel ? ` para ${empleadoSel.nombre}` : " (elige empleado)"}:</span>
             {plantillas.map((p) => (
@@ -675,7 +771,11 @@ function exportarVistaSemanalACSV() {
                                     width: `${widthPercent}%`,
                                 }}
                                 >
-                                <span>
+                                <span
+                                    onClick={() => cargarParaEditar(t)}
+                                    title="Editar turno"
+                                    style={{ cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis" }}
+                                >
                                     {t.inicio}–{t.fin}
                                 </span>
                                 <span style={{ display: "flex", alignItems: "center" }}>
@@ -767,6 +867,29 @@ function exportarVistaSemanalACSV() {
     );
 })}
       </div>
+      {coberturaActiva && !esFestivo && (
+        <div className="cobertura-fila">
+          <div className="cobertura-label">Cobertura</div>
+          <div className="cobertura-pista">
+            {coberturaHoy.tramos.map((tr) => {
+              const base = HORA_INICIO * 60;
+              const left = ((tr.desde - base) / MINUTOS_TOTAL) * 100;
+              const width = ((tr.hasta - tr.desde) / MINUTOS_TOTAL) * 100;
+              const ok = tr.personas >= ajustesTienda.minimo;
+              return (
+                <div
+                  key={tr.inicio}
+                  className={"cobertura-tramo" + (ok ? "" : " cobertura-tramo--falta")}
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                  title={`${tr.inicio}–${tr.fin}: ${tr.personas} persona(s)`}
+                >
+                  {tr.personas}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       </div>
       </div>
       {/* Resumen de horas */}

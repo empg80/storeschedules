@@ -14,11 +14,14 @@ Live demo: https://storeschedules.netlify.app/
 - Shift templates (one-click shifts, including split shifts) editable in the Team tab
 - Copy last week's shifts into the current week (skips holidays, absences and overlaps; can be undone)
 - Copy a shift and paste it on another day or employee
+- Edit a shift by clicking its time on the timeline
+- Minimum staffing check: warns about time slots with fewer people than required during opening hours
+- Send each employee their weekly schedule via WhatsApp
 - Overlap, holiday and absence checks when adding shifts
 - Hours summary per day, week and month (a vacation day counts as weekly base / working days)
 - Notes per day and per employee, and global notes per day
-- Store holidays (with CSV import/export)
-- Vacation and absence tracking with colored days
+- Store holidays (with CSV import/export) and one-click official holidays (Andalusia 2027, Seville)
+- Vacation and absence tracking with colored days, date ranges and yearly vacation balance
 - Local data persistence using `localStorage`
 - Import and export all data as a JSON file
 - Customizable name, logo and accent color (soft, eye-friendly palette by default)

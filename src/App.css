@@ -201,6 +201,21 @@
   font-weight: 400;
 }
 
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--pri);
+}
+
 .field--wide {
   grid-column: span 1;
 }
@@ -320,6 +335,55 @@
 
 .timeline {
   min-width: 900px;
+}
+
+/* ---------- Cobertura ---------- */
+.banner--aviso {
+  background: color-mix(in srgb, var(--warn) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--card));
+}
+
+.aviso-dia {
+  color: var(--warn);
+}
+
+.cobertura-fila {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 2px solid var(--line);
+}
+
+.cobertura-label {
+  width: 150px;
+  padding-right: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+}
+
+.cobertura-pista {
+  position: relative;
+  flex: 1;
+  height: 22px;
+}
+
+.cobertura-tramo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
+  border-right: 1px solid var(--card);
+}
+
+.cobertura-tramo--falta {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 22%, var(--card));
 }
 
 /* ---------- Tablas ---------- */

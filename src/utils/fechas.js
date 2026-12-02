@@ -58,3 +58,19 @@ export function semanasDelMes(anio, mes0) {
   }
   return semanas;
 }
+
+/** Fechas ISO entre dos fechas (incluidas), opcionalmente sin fines de semana ni festivos. */
+export function fechasEnRango(desdeISO, hastaISO, { saltarFinDeSemana = false, festivos = [] } = {}) {
+  if (!desdeISO || !hastaISO || hastaISO < desdeISO) return [];
+  const res = [];
+  const d = parseISO(desdeISO);
+  const fin = parseISO(hastaISO);
+  while (d <= fin && res.length < 400) {
+    const iso = formatoFechaISO(d);
+    const dia = d.getDay();
+    const esFinde = dia === 0 || dia === 6;
+    if (!(saltarFinDeSemana && esFinde) && !festivos.includes(iso)) res.push(iso);
+    d.setDate(d.getDate() + 1);
+  }
+  return res;
+}

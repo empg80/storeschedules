@@ -11,6 +11,7 @@ import { formatoHoras, horaToMinutos, horasEmpleadoEnRango, parseHoras } from ".
 import { MENSAJES_ERROR, copiarSemana, textoTramos, validarTurno } from "./utils/turnos";
 import { calcularCobertura } from "./utils/cobertura";
 import { enlaceWhatsApp, textoHorarioSemana } from "./utils/mensajes";
+import { bloqueosDelDia, esTodoElDia, textoBloqueo } from "./utils/bloqueos";
 
 const HORA_INICIO = 6;
 const HORA_FIN = 23; // exclusiva
@@ -41,6 +42,8 @@ function PlanningTab({
   setPlanningFecha,
   plantillas = [],
   ajustesTienda = null,
+  bloqueos = [],
+  setBloqueos = () => {},
 }) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
   
@@ -145,7 +148,7 @@ function handleAddNotaGlobalDia() {
     }));
     let acumulado = turnos;
     for (const n of nuevos) {
-      const error = validarTurno(n, { turnos: acumulado, ausencias, festivos: festivosLista });
+      const error = validarTurno(n, { turnos: acumulado, ausencias, festivos: festivosLista, bloqueos });
       if (error) {
         alert(MENSAJES_ERROR[error]);
         return false;
@@ -184,7 +187,7 @@ function handleAddNotaGlobalDia() {
     if (!window.confirm(aviso)) return;
 
     const { nuevos, saltados } = copiarSemana(
-      { turnos, ausencias, festivos: festivosLista, empleados },
+      { turnos, ausencias, festivos: festivosLista, empleados, bloqueos },
       desdeISO,
       inicioSemanaISO
     );
@@ -206,6 +209,39 @@ function handleAddNotaGlobalDia() {
     setFin(t.fin);
   }
 
+  /** Bloquea las horas indicadas en el panel para el colaborador elegido, solo este día. */
+  function bloquearHoras() {
+    if (!empleadoIdSel || !inicio || !fin) return;
+    if (horaToMinutos(fin) <= horaToMinutos(inicio)) {
+      alert(MENSAJES_ERROR.HORAS);
+      return;
+    }
+    const conflicto = turnos.some(
+      (t) =>
+        t.empleadoId === empleadoIdSel &&
+        t.fecha === fechaISOActual &&
+        horaToMinutos(t.inicio) < horaToMinutos(fin) &&
+        horaToMinutos(t.fin) > horaToMinutos(inicio)
+    );
+    if (conflicto && !window.confirm("Ya tiene un turno en esas horas. ¿Bloquearlas igualmente? (el turno no se borra)")) return;
+    const motivo = window.prompt("Motivo (opcional):", "") ?? null;
+    if (motivo === null) return;
+    setBloqueos((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), empleadoId: empleadoIdSel, tipo: "fecha", diaSemana: null, fecha: fechaISOActual, inicio, fin, motivo: motivo.trim() },
+    ]);
+    setInicio("");
+    setFin("");
+  }
+
+  function quitarBloqueo(b) {
+    if (b.tipo === "semanal") {
+      alert(`Este bloqueo se repite cada semana (${textoBloqueo(b)}). Puedes quitarlo en Equipo → Horas bloqueadas.`);
+      return;
+    }
+    if (window.confirm(`¿Quitar el bloqueo ${textoBloqueo(b)}?`)) setBloqueos((prev) => prev.filter((x) => x.id !== b.id));
+  }
+
   function cancelarEdicion() {
     setEditTurno(null);
     setInicio("");
@@ -215,7 +251,7 @@ function handleAddNotaGlobalDia() {
   function guardarEdicion() {
     const cambiado = { ...editTurno, empleadoId: empleadoIdSel, inicio, fin };
     const otros = turnos.filter((t) => t.id !== editTurno.id);
-    const error = validarTurno(cambiado, { turnos: otros, ausencias, festivos: festivosLista });
+    const error = validarTurno(cambiado, { turnos: otros, ausencias, festivos: festivosLista, bloqueos });
     if (error) {
       alert(MENSAJES_ERROR[error]);
       return;
@@ -314,7 +350,7 @@ function exportarVistaSemanalACSV() {
     ? Object.entries(
         ultimaCopia.saltados.reduce((acc, x) => ({ ...acc, [x.motivo]: (acc[x.motivo] || 0) + 1 }), {})
       )
-        .map(([m, n]) => `${n} por ${{ FESTIVO: "festivo", AUSENCIA: "ausencia", SOLAPE: "solape", HORAS: "horario" }[m]}`)
+        .map(([m, n]) => `${n} por ${{ FESTIVO: "festivo", AUSENCIA: "ausencia", SOLAPE: "solape", HORAS: "horario", BLOQUEO: "horas bloqueadas" }[m]}`)
         .join(", ")
     : "";
   const empleadoSel = empleados.find((e) => e.id === empleadoIdSel);
@@ -485,6 +521,11 @@ function exportarVistaSemanalACSV() {
                               {t.inicio}–{t.fin}
                             </div>
                           ))}
+                          {bloqueosDelDia(bloqueos, emp.id, iso).map((b) => (
+                            <div key={b.id} className="bloqueo-mini" title={textoBloqueo(b)}>
+                              🔒 {esTodoElDia(b) ? "no disponible" : `${b.inicio}–${b.fin}`}
+                            </div>
+                          ))}
                           {ausenciasDia.map((a) => (
                             <span
                               key={a.id}
@@ -549,6 +590,16 @@ function exportarVistaSemanalACSV() {
           {editTurno && (
             <button className="btn" onClick={cancelarEdicion}>
               Cancelar
+            </button>
+          )}
+          {!editTurno && (
+            <button
+              className="btn"
+              onClick={bloquearHoras}
+              disabled={!empleadoIdSel || !inicio || !fin}
+              title="El colaborador no estará disponible en esas horas este día"
+            >
+              🔒 Bloquear estas horas
             </button>
           )}
         </div>
@@ -732,6 +783,23 @@ function exportarVistaSemanalACSV() {
                     borderLeft: "1px solid var(--line)",
 }}
 >
+                    {bloqueosDelDia(bloqueos, emp.id, fechaISOActual).map((b) => {
+                      const base = HORA_INICIO * 60;
+                      const ini = Math.max(0, horaToMinutos(b.inicio) - base);
+                      const fn = Math.min(MINUTOS_TOTAL, horaToMinutos(b.fin) - base);
+                      if (fn <= ini) return null;
+                      return (
+                        <div
+                          key={b.id}
+                          className="bloqueo-franja"
+                          style={{ left: `${(ini / MINUTOS_TOTAL) * 100}%`, width: `${((fn - ini) / MINUTOS_TOTAL) * 100}%` }}
+                          title={`No disponible: ${textoBloqueo(b)} — clic para quitar`}
+                          onClick={() => quitarBloqueo(b)}
+                        >
+                          🔒 {b.motivo || "No disponible"}
+                        </div>
+                      );
+                    })}
                     {turnosDia.map((t) => {
                             const inicioMin = horaToMinutos(t.inicio);
                             const finMin = horaToMinutos(t.fin);

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import CopiaAutomatica from "./CopiaAutomatica";
+import { marcarDescarga, soportaArchivo, ultimaDescarga, useCopiaArchivo } from "./utils/copiaArchivo";
 import "./App.css";
 import EquipoTab from "./EquipoTab";
 import PlanningTab from "./PlanningTab";
@@ -31,6 +33,7 @@ const CLAVES = {
   festivos: "festivosEmpresa",
   plantillas: "plantillasTurno",
   ajustesTienda: "ajustesTienda",
+  bloqueos: "bloqueos",
 };
 
 // Horario de la tienda y cobertura mínima (personas a la vez)
@@ -52,6 +55,7 @@ function App() {
   const [festivos, setFestivos] = usePersistentList(CLAVES.festivos);
   const [plantillas, setPlantillas] = usePersistentList(CLAVES.plantillas, plantillasIniciales);
   const [ajustesTienda, setAjustesTienda] = usePersistentObject(CLAVES.ajustesTienda, AJUSTES_TIENDA_DEFECTO);
+  const [bloqueos, setBloqueos] = usePersistentList(CLAVES.bloqueos);
 
   // Fecha compartida por Planning y Festivos
   const [planningFecha, setPlanningFecha] = useState(() => new Date());
@@ -62,21 +66,52 @@ function App() {
     setTurnos((prev) => prev.filter((t) => t.empleadoId !== id));
     setAusencias((prev) => prev.filter((a) => a.empleadoId !== id));
     setNotas((prev) => prev.filter((n) => n.empleadoId !== id));
+    setBloqueos((prev) => prev.filter((b) => b.empleadoId !== id));
   }
 
+  // Todos los datos de la app (para exportar y para la copia automática)
+  const datos = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas, personalizacion, ajustesTienda, bloqueos };
+
+  /** Sustituye los datos actuales por los de una copia. */
+  function aplicarDatos(data) {
+    const esLista = (x) => Array.isArray(x);
+    if (esLista(data.empleados)) setEmpleados(data.empleados);
+    if (esLista(data.turnos)) setTurnos(data.turnos);
+    if (esLista(data.ausencias)) setAusencias(migrarAusencias(data.ausencias));
+    if (esLista(data.notas)) setNotas(data.notas);
+    if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
+    if (esLista(data.festivos)) setFestivos(data.festivos);
+    if (esLista(data.plantillas)) setPlantillas(data.plantillas);
+    if (esLista(data.bloqueos)) setBloqueos(data.bloqueos);
+    if (data.ajustesTienda && typeof data.ajustesTienda === "object") {
+      setAjustesTienda({ ...AJUSTES_TIENDA_DEFECTO, ...data.ajustesTienda });
+    }
+    if (data.personalizacion && typeof data.personalizacion === "object") {
+      setPersonalizacion((v) => ({ ...v, ...data.personalizacion }));
+    }
+  }
+
+  const copia = useCopiaArchivo(datos, aplicarDatos);
+  const [verCopia, setVerCopia] = useState(false);
+  const hayDatos = empleados.length > 0 || turnos.length > 0;
+  // Sin copia automática: recordar descargar una copia si hace más de 7 días
+  const [copiaAntigua, setCopiaAntigua] = useState(() => Date.now() - ultimaDescarga() > 7 * 24 * 3600 * 1000);
+  const recordarDescarga = hayDatos && copia.estado === "sin" && copiaAntigua;
+
   function exportarDatosJSON() {
-    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas, personalizacion, ajustesTienda };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    const blob = new Blob([JSON.stringify(datos, null, 2)], {
       type: "application/json;charset=utf-8;",
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "gestor_horarios_backup.json";
+    link.download = `horarios-copia-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    marcarDescarga();
+    setCopiaAntigua(false);
   }
 
   function importarDatosJSON(e) {
@@ -112,20 +147,7 @@ function App() {
         "Se SUSTITUIRÁN los datos actuales. ¿Continuar?";
       if (!window.confirm(resumen)) return;
 
-      if (esLista(data.empleados)) setEmpleados(data.empleados);
-      if (esLista(data.turnos)) setTurnos(data.turnos);
-      if (esLista(data.ausencias)) setAusencias(migrarAusencias(data.ausencias));
-      if (esLista(data.notas)) setNotas(data.notas);
-      if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
-      if (esLista(data.festivos)) setFestivos(data.festivos);
-      if (esLista(data.plantillas)) setPlantillas(data.plantillas);
-      if (data.ajustesTienda && typeof data.ajustesTienda === "object") {
-        setAjustesTienda({ ...AJUSTES_TIENDA_DEFECTO, ...data.ajustesTienda });
-      }
-      if (data.personalizacion && typeof data.personalizacion === "object") {
-        setPersonalizacion((v) => ({ ...v, ...data.personalizacion }));
-      }
-
+      aplicarDatos(data);
       alert("Datos importados correctamente.");
     };
 
@@ -154,6 +176,21 @@ function App() {
       </header>
 
       <div className="app-toolbar">
+        <button
+          className={"btn btn-sm" + (copia.estado === "ok" ? " btn-ok" : copia.estado === "sin" ? "" : " btn-aviso")}
+          onClick={() => setVerCopia(true)}
+          title="Copia automática en un archivo del ordenador"
+        >
+          {copia.estado === "ok"
+            ? `💾 Copia automática ✓${copia.ultima ? " " + copia.ultima.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : ""}`
+            : copia.estado === "permiso"
+              ? "💾 Copia en pausa"
+              : copia.estado === "error"
+                ? "💾 Error en la copia"
+                : soportaArchivo
+                  ? "💾 Activar copia automática"
+                  : "💾 Copia de seguridad"}
+        </button>
         <button className="btn btn-sm" onClick={() => setVerPersonalizar(true)}>
           ⚙ Personalizar
         </button>
@@ -171,6 +208,30 @@ function App() {
           />
         </label>
       </div>
+
+      {(copia.estado === "permiso" || recordarDescarga) && (
+        <div className="app-aviso-global">
+          <div className="banner banner--aviso" style={{ marginBottom: 0 }}>
+            {copia.estado === "permiso" ? (
+              <>
+                ⏸ La copia automática está en pausa: el navegador pide confirmar el permiso para {copia.nombre}.
+                <button className="btn btn-sm btn-primary" onClick={copia.reanudar}>
+                  Reanudar copia
+                </button>
+              </>
+            ) : (
+              <>
+                💾 Hace más de una semana que no se guarda una copia de los datos.
+                <button className="btn btn-sm btn-primary" onClick={() => setVerCopia(true)}>
+                  {soportaArchivo ? "Activar copia automática" : "Descargar copia"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {verCopia && <CopiaAutomatica copia={copia} onDescargar={exportarDatosJSON} onCerrar={() => setVerCopia(false)} />}
 
       {verPersonalizar && (
         <Personalizacion
@@ -192,6 +253,8 @@ function App() {
             setPlantillas={setPlantillas}
             ajustesTienda={ajustesTienda}
             setAjustesTienda={setAjustesTienda}
+            bloqueos={bloqueos}
+            setBloqueos={setBloqueos}
           />
         )}
 
@@ -211,6 +274,8 @@ function App() {
             setPlanningFecha={setPlanningFecha}
             plantillas={plantillas}
             ajustesTienda={ajustesTienda}
+            bloqueos={bloqueos}
+            setBloqueos={setBloqueos}
           />
         )}
 

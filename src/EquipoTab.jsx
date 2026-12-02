@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PlantillasTurno from "./PlantillasTurno";
+import Bloqueos from "./Bloqueos";
 import { diasSemanaEmpleado, formatoHoras, parseHoras } from "./utils/horas";
 
 function EquipoTab({
@@ -12,6 +13,8 @@ function EquipoTab({
   setPlantillas,
   ajustesTienda,
   setAjustesTienda,
+  bloqueos,
+  setBloqueos,
 }) {
   const [editId, setEditId] = useState(null);
   const [nombre, setNombre] = useState("");
@@ -199,6 +202,8 @@ function EquipoTab({
       </div>
 
       {plantillas && setPlantillas && <PlantillasTurno plantillas={plantillas} setPlantillas={setPlantillas} />}
+
+      {bloqueos && setBloqueos && <Bloqueos empleados={empleados} bloqueos={bloqueos} setBloqueos={setBloqueos} />}
 
       {ajustesTienda && setAjustesTienda && (
         <div className="panel" style={{ marginTop: 24 }}>

@@ -15,6 +15,7 @@ Live demo: https://storeschedules.netlify.app/
 - Copy last week's shifts into the current week (skips holidays, absences and overlaps; can be undone)
 - Copy a shift and paste it on another day or employee
 - Edit a shift by clicking its time on the timeline
+- Blocked hours per employee (weekly or on a specific date): shifts can't be added, pasted or copied into them
 - Minimum staffing check: warns about time slots with fewer people than required during opening hours
 - Send each employee their weekly schedule via WhatsApp
 - Overlap, holiday and absence checks when adding shifts
@@ -23,6 +24,7 @@ Live demo: https://storeschedules.netlify.app/
 - Store holidays (with CSV import/export) and one-click official holidays (Andalusia 2027, Seville)
 - Vacation and absence tracking with colored days, date ranges and yearly vacation balance
 - Local data persistence using `localStorage`
+- Automatic backup to a JSON file on the computer (Chrome/Edge), with a weekly reminder to download a copy in other browsers
 - Import and export all data as a JSON file
 - Customizable name, logo and accent color (soft, eye-friendly palette by default)
 - Light, dark or automatic theme (follows the system setting); printing always uses the light theme
@@ -76,7 +78,7 @@ Every push to the `main` branch triggers a new deployment.
 ## Data Management
 
 Data is stored in the browser (`localStorage`), so it stays on the device and is lost if the browser data is cleared.
-Use **Export all data (JSON)** regularly as a backup; **Import** replaces the current data after confirmation.
+Turn on **automatic backup** (💾 button) to save every change to a JSON file on the computer (Chrome/Edge; put it in a cloud-synced folder for extra safety). In other browsers, use **Export** regularly — the app reminds you weekly. **Import** replaces the current data after confirmation.
 
 Absence types are Vacation, Leave (permiso), Justified absence and Unjustified absence.
 Medical reasons are intentionally not recorded (health data is a special category under GDPR);

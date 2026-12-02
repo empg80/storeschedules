@@ -69,6 +69,22 @@
   justify-content: flex-end;
 }
 
+.app-aviso-global {
+  max-width: 1200px;
+  margin: 12px auto 0;
+  padding: 0 15px;
+}
+
+.btn-ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--card));
+}
+
+.btn-aviso {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--card));
+}
+
 .app-main {
   max-width: 1200px;
   margin: 12px auto 40px;
@@ -261,6 +277,10 @@
   border-color: var(--pri);
 }
 
+.chip--bloqueo {
+  background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--card) 6px 12px);
+}
+
 .chip--btn {
   cursor: pointer;
 }
@@ -335,6 +355,29 @@
 
 .timeline {
   min-width: 900px;
+}
+
+/* ---------- Horas bloqueadas ---------- */
+.bloqueo-franja {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mut) 18%, transparent) 0 6px, transparent 6px 12px);
+  border: 1px dashed color-mix(in srgb, var(--mut) 55%, transparent);
+  color: var(--mut);
+  font-size: 11px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bloqueo-mini {
+  font-size: 11px;
+  color: var(--mut);
 }
 
 /* ---------- Cobertura ---------- */

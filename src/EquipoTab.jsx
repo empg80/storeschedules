@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { formatoHoras, parseHoras } from "./utils/horas";
 
-function EquipoTab({ empleados, setEmpleados }) {
+function EquipoTab({ empleados, setEmpleados, turnos = [], ausencias = [], onBorrarEmpleado }) {
   const [editId, setEditId] = useState(null);
 
   const [nombre, setNombre] = useState("");
@@ -19,7 +20,12 @@ function EquipoTab({ empleados, setEmpleados }) {
     const nombreTrim = nombre.trim();
     if (!nombreTrim) return;
 
-    const baseNum = baseHoraria ? Number(baseHoraria) : null;
+    // Admite medias horas y decimales con coma o punto: "17,5" o "17.5"
+    const baseNum = parseHoras(baseHoraria);
+    if (baseHoraria !== "" && (baseNum === null || baseNum > 80)) {
+      alert("Base horaria no válida. Escribe las horas a la semana, por ejemplo 40 o 17,5.");
+      return;
+    }
 
     if (editId) {
       // Editar
@@ -50,12 +56,16 @@ function EquipoTab({ empleados, setEmpleados }) {
     setEditId(emp.id);
     setNombre(emp.nombre);
     setCargo(emp.cargo || "");
-    setBaseHoraria(emp.baseHoraria ?? "");
+    setBaseHoraria(emp.baseHoraria != null ? formatoHoras(emp.baseHoraria) : "");
   }
 
   function handleDelete(id) {
-    if (!window.confirm("¿Borrar este empleado?")) return;
-    setEmpleados((prev) => prev.filter((e) => e.id !== id));
+    const nTurnos = turnos.filter((t) => t.empleadoId === id).length;
+    const nAus = ausencias.filter((a) => a.empleadoId === id).length;
+    const detalle = nTurnos || nAus ? `\n\nTambién se borrarán sus ${nTurnos} turnos y ${nAus} ausencias.` : "";
+    if (!window.confirm("¿Borrar este empleado?" + detalle)) return;
+    if (onBorrarEmpleado) onBorrarEmpleado(id);
+    else setEmpleados((prev) => prev.filter((e) => e.id !== id));
     if (editId === id) resetForm();
   }
 
@@ -116,8 +126,9 @@ function EquipoTab({ empleados, setEmpleados }) {
         >
           Base horaria (h/semana)
           <input
-            type="number"
-            min="0"
+            type="text"
+            inputMode="decimal"
+            placeholder="Ej.: 40 o 17,5"
             value={baseHoraria}
             onChange={(e) => setBaseHoraria(e.target.value)}
             style={{
@@ -243,7 +254,7 @@ function EquipoTab({ empleados, setEmpleados }) {
                 {emp.cargo || ""}
               </td>
               <td style={{ padding: 8, border: "1px solid #ddd" }}>
-                {emp.baseHoraria != null ? emp.baseHoraria : ""}
+                {emp.baseHoraria != null ? `${formatoHoras(emp.baseHoraria)} h` : ""}
               </td>
               <td style={{ padding: 8, border: "1px solid #ddd" }}>
                 <button

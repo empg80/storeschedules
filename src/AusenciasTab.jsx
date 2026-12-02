@@ -1,57 +1,31 @@
 import { useState } from "react";
-
-
-function formatoFechaISO(anio, mes0, dia) {
-  const y = anio;
-  const m = String(mes0 + 1).padStart(2, "0");
-  const d = String(dia).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
+import { isoDesdePartes as formatoFechaISO } from "./utils/fechas";
+import {
+  TIPOS_AUSENCIA,
+  colorChipAusencia,
+  colorFondoAusencia,
+  etiquetaAusencia,
+} from "./utils/ausenciasColor";
 
 function AusenciasTab({ empleados, ausencias, setAusencias }) {
-    const [empleadoId, setEmpleadoId] = useState("");
-    const [mes, setMes] = useState(new Date().getMonth());
-    const [anio, setAnio] = useState(new Date().getFullYear());
-    const [tipo, setTipo] = useState("VACACIONES");
+  const [empleadoId, setEmpleadoId] = useState("");
+  const [mes, setMes] = useState(new Date().getMonth());
+  const [anio, setAnio] = useState(new Date().getFullYear());
+  const [tipo, setTipo] = useState("VACACIONES");
 
-    const empleadoSeleccionado = empleados.find(
-    (e) => e.id === empleadoId
-    );
-
-
-function toggleAusencia(fechaISO) {
-  console.log("CLICK EN DÍA >>>", { empleadoId, fechaISO });
-
-  if (!empleadoId) {
-    console.log("NO HAY EMPLEADO SELECCIONADO");
-    return;
+  // Clic en un día: si no hay ausencia se crea; si es del mismo tipo se quita;
+  // si es de otro tipo se cambia al tipo seleccionado.
+  function toggleAusencia(fechaISO) {
+    if (!empleadoId) return;
+    setAusencias((prev) => {
+      const existente = prev.find((a) => a.empleadoId === empleadoId && a.fecha === fechaISO);
+      if (!existente) {
+        return [...prev, { id: crypto.randomUUID(), empleadoId, fecha: fechaISO, tipo }];
+      }
+      if (existente.tipo === tipo) return prev.filter((a) => a.id !== existente.id);
+      return prev.map((a) => (a.id === existente.id ? { ...a, tipo } : a));
+    });
   }
-
-  const idx = ausencias.findIndex(
-    (a) => a.empleadoId === empleadoId && a.fecha === fechaISO
-  );
-
-  console.log("IDX ENCONTRADO >>>", idx);
-
-  if (idx >= 0) {
-    const copia = [...ausencias];
-    copia.splice(idx, 1);
-    console.log("QUITANDO AUSENCIA");
-    setAusencias(copia);
-  } else {
-    console.log("AÑADIENDO AUSENCIA");
-    setAusencias((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        empleadoId,        // ← aquí también string, igual que en empleados
-        fecha: fechaISO,
-        tipo,
-      },
-    ]);
-  }
-}
 
   function construirDiasMes() {
     const primerDia = new Date(anio, mes, 1);
@@ -84,22 +58,6 @@ function toggleAusencia(fechaISO) {
 
   const semanas = construirDiasMes();
 
-function estiloFondoPorTipo(tipo) {
-  switch (tipo) {
-    case "VACACIONES":
-      return "rgba(33, 150, 243, 0.15)";
-    case "BAJA_MEDICA":
-      return "rgba(244, 67, 54, 0.15)";
-    case "PERMISO":
-      return "rgba(255, 193, 7, 0.18)";
-    case "AUSENCIA_INJUSTIFICADA":
-      return "rgba(156, 39, 176, 0.15)";
-    default:
-      return "#fff";
-  }
-}
-
- 
   return (
     <section className="app-tab">
        
@@ -142,10 +100,11 @@ function estiloFondoPorTipo(tipo) {
             onChange={(e) => setTipo(e.target.value)}
             style={{ marginTop: 4, padding: 6 }}
         >
-            <option value="VACACIONES">Vacaciones</option>
-            <option value="BAJA_MEDICA">Baja médica</option>
-            <option value="PERMISO">Permiso</option>
-            <option value="AUSENCIA_INJUSTIFICADA">Ausencia injustificada</option>
+            {Object.entries(TIPOS_AUSENCIA).map(([clave, t]) => (
+              <option key={clave} value={clave}>
+                {t.label}
+              </option>
+            ))}
         </select>
         </label>
 
@@ -191,8 +150,8 @@ function estiloFondoPorTipo(tipo) {
 
 
       <p style={{ fontSize: 13, color: "#555" }}>
-        Pulsa sobre un día para añadir o quitar una ausencia (de momento tipo
-        &quot;vacaciones&quot;).
+        Elige empleado y tipo, y pulsa sobre un día para marcarlo. Pulsar de nuevo
+        lo quita; si el día ya tiene otro tipo, se cambia al seleccionado.
       </p>
 
 
@@ -257,7 +216,7 @@ function estiloFondoPorTipo(tipo) {
               fontSize: 12,
               cursor: empleadoId ? "pointer" : "default",
               backgroundColor: tieneAusencia
-                ? estiloFondoPorTipo(tipoDia)
+                ? colorFondoAusencia(tipoDia)
                 : "#fff",
             }}
           >
@@ -267,14 +226,14 @@ function estiloFondoPorTipo(tipo) {
                 style={{
                   marginTop: 4,
                   fontSize: 11,
-                  background: "#e91e63",
+                  background: colorChipAusencia(tipoDia),
                   color: "#fff",
                   padding: "2px 4px",
                   borderRadius: 2,
                   display: "inline-block",
                 }}
               >
-                {tipoDia}
+                {etiquetaAusencia(tipoDia)}
               </div>
             )}
           </td>

@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import "./App.css";
 import EquipoTab from "./EquipoTab";
 import PlanningTab from "./PlanningTab";
 import FestivosTab from "./FestivosTab";
 import AusenciasTab from "./AusenciasTab";
 import ResumenTab from "./ResumenTab";
+import { usePersistentList } from "./utils/storage";
+import { migrarAusencias } from "./utils/ausenciasColor";
 
 const TABS = ["equipo", "planning", "festivos", "ausencias", "resumen"];
 
@@ -16,171 +18,98 @@ const TAB_LABELS = {
   resumen: "Resumen",
 };
 
-function App() {
-  const [tabActiva, setTabActiva] = useState("equipo");
-  const [empleados, setEmpleados] = useState(() => {
-    const saved = localStorage.getItem("empleados");
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [turnos, setTurnos] = useState(() => {
-    const saved = localStorage.getItem("turnos");
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [ausencias, setAusencias] = useState(() => {
-    const saved = localStorage.getItem("ausencias");
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [notas, setNotas] = useState(() => {
-    const saved = localStorage.getItem("notas");
-    if (!saved) return [];
-
-    try {
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [notasDiaGlobal, setNotasDiaGlobal] = useState(() => {
-    const saved = localStorage.getItem("notasDiaGlobal");
-    if (!saved) return [];
-    try {
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-
-const [festivos, setFestivos] = useState(() => {
-  const saved = localStorage.getItem("festivosEmpresa");
-  if (!saved) return [];
-  try {
-    const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-});
-
-const exportarFestivosCSV = (festivosLista) => {
-  festivosLista = Array.isArray(festivosLista) ? festivosLista : [];
-  if (festivosLista.length === 0) {
-    alert("No hay festivos para exportar.");
-    return;
-  }
-
-  const filas = [["fecha"], ...festivosLista.map((f) => [f])];
-
-  const csv = filas
-    .map((fila) =>
-      fila
-        .map((campo) => {
-          const value = String(campo ?? "");
-          return /[",;\n]/.test(value)
-          ? `"${value.replace(/"/g, '""')}"`
-          : value;
-        })
-        .join(";")
-  )
-  .join("\n");
-
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "festivos_empresa.csv";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+// Claves de localStorage (se mantienen las de siempre para no perder datos)
+const CLAVES = {
+  empleados: "empleados",
+  turnos: "turnos",
+  ausencias: "ausencias",
+  notas: "notas",
+  notasDiaGlobal: "notasDiaGlobal",
+  festivos: "festivosEmpresa",
 };
 
-const [planningFecha, setPlanningFecha] = useState(new Date());
+function App() {
+  const [tabActiva, setTabActiva] = useState("equipo");
+  const [empleados, setEmpleados] = usePersistentList(CLAVES.empleados);
+  const [turnos, setTurnos] = usePersistentList(CLAVES.turnos);
+  const [ausencias, setAusencias] = usePersistentList(CLAVES.ausencias, migrarAusencias);
+  const [notas, setNotas] = usePersistentList(CLAVES.notas);
+  const [notasDiaGlobal, setNotasDiaGlobal] = usePersistentList(CLAVES.notasDiaGlobal);
+  const [festivos, setFestivos] = usePersistentList(CLAVES.festivos);
 
-  useEffect(() => {
-    localStorage.setItem("empleados", JSON.stringify(empleados));
-  }, [empleados]);
+  // Fecha compartida por Planning y Festivos
+  const [planningFecha, setPlanningFecha] = useState(() => new Date());
 
-  useEffect(() => {
-    localStorage.setItem("turnos", JSON.stringify(turnos));
-  }, [turnos]);
+  /** Borra un empleado junto con sus turnos, ausencias y notas. */
+  function borrarEmpleado(id) {
+    setEmpleados((prev) => prev.filter((e) => e.id !== id));
+    setTurnos((prev) => prev.filter((t) => t.empleadoId !== id));
+    setAusencias((prev) => prev.filter((a) => a.empleadoId !== id));
+    setNotas((prev) => prev.filter((n) => n.empleadoId !== id));
+  }
 
-  useEffect(() => {
-    localStorage.setItem("ausencias", JSON.stringify(ausencias));
-  }, [ausencias]);
-  
-  useEffect(() => {
-    localStorage.setItem("notas", JSON.stringify(notas));
-  }, [notas]);
+  function exportarDatosJSON() {
+    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "gestor_horarios_backup.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
 
-  useEffect(() => {
-    localStorage.setItem("notasDiaGlobal", JSON.stringify(notasDiaGlobal));
-  }, [notasDiaGlobal]);
+  function importarDatosJSON(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
 
-useEffect(() => {
-  localStorage.setItem("festivosEmpresa", JSON.stringify(festivos));
-}, [festivos]);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result;
+      if (typeof text !== "string") return;
 
-function exportarDatosJSON() {
-  const payload = {
-    empleados,
-    turnos,
-    ausencias,
-    notas,
-    notasDiaGlobal,
-    festivos,
-  };
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        console.error(err);
+        alert("El fichero no es un JSON válido.");
+        return;
+      }
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "gestor_horarios_backup.json";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
+      const esLista = (x) => Array.isArray(x);
+      const listas = ["empleados", "turnos", "ausencias", "notas", "notasDiaGlobal", "festivos"];
+      if (!data || typeof data !== "object" || !listas.some((k) => esLista(data[k]))) {
+        alert("El fichero no tiene el formato de una copia de esta app.");
+        return;
+      }
 
-function importarDatosJSON(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
+      const resumen =
+        `La copia contiene ${esLista(data.empleados) ? data.empleados.length : 0} empleados, ` +
+        `${esLista(data.turnos) ? data.turnos.length : 0} turnos y ` +
+        `${esLista(data.ausencias) ? data.ausencias.length : 0} ausencias.\n\n` +
+        "Se SUSTITUIRÁN los datos actuales. ¿Continuar?";
+      if (!window.confirm(resumen)) return;
 
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    const text = event.target?.result;
-    if (typeof text !== "string") return;
-
-    try {
-      const data = JSON.parse(text);
-
-      if (Array.isArray(data.empleados)) setEmpleados(data.empleados);
-      if (Array.isArray(data.turnos)) setTurnos(data.turnos);
-      if (Array.isArray(data.ausencias)) setAusencias(data.ausencias);
-      if (Array.isArray(data.notas)) setNotas(data.notas);
-      if (Array.isArray(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
-      if (Array.isArray(data.festivos)) setFestivos(data.festivos);
+      if (esLista(data.empleados)) setEmpleados(data.empleados);
+      if (esLista(data.turnos)) setTurnos(data.turnos);
+      if (esLista(data.ausencias)) setAusencias(migrarAusencias(data.ausencias));
+      if (esLista(data.notas)) setNotas(data.notas);
+      if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
+      if (esLista(data.festivos)) setFestivos(data.festivos);
 
       alert("Datos importados correctamente.");
-    } catch (err) {
-      console.error(err);
-      alert("El fichero no tiene el formato esperado.");
-    }
+    };
 
-    e.target.value = "";
-  };
+    reader.readAsText(file, "utf-8");
+  }
 
-  reader.readAsText(file, "utf-8");
-}
-
-return (
+  return (
     <div>
       <header className="app-header">
         <h1 className="app-header-title">Gestión de Horarios</h1>
@@ -190,10 +119,7 @@ return (
             <button
               key={tab}
               onClick={() => setTabActiva(tab)}
-              className={
-                "app-nav-button" +
-                (tabActiva === tab ? " app-nav-button--active" : "")
-              }
+              className={"app-nav-button" + (tabActiva === tab ? " app-nav-button--active" : "")}
             >
               {TAB_LABELS[tab]}
             </button>
@@ -201,79 +127,82 @@ return (
         </nav>
       </header>
 
-          <div style={{ marginBottom: 10, marginTop: 5, marginRight: 10, display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button onClick={exportarDatosJSON}>
-              Exportar todos los datos (JSON)
-            </button>
+      <div
+        style={{
+          marginBottom: 10,
+          marginTop: 5,
+          marginRight: 10,
+          display: "flex",
+          gap: 8,
+          justifyContent: "flex-end",
+        }}
+      >
+        <button onClick={exportarDatosJSON}>Exportar todos los datos (JSON)</button>
 
-            <label
-              style={{
-                padding: "6px 12px",
-                background: "#2196F3",
-                color: "white",
-                borderRadius: 4,
-                cursor: "pointer",
-              }}
-            >
-              Importar datos (JSON)
-              <input
-                type="file"
-                accept="application/json"
-                onChange={importarDatosJSON}
-                style={{ display: "none" }}
-              />
-            </label>
-          </div>
-
+        <label
+          style={{
+            padding: "6px 12px",
+            background: "#2196F3",
+            color: "white",
+            borderRadius: 4,
+            cursor: "pointer",
+          }}
+        >
+          Importar datos (JSON)
+          <input
+            type="file"
+            accept="application/json"
+            onChange={importarDatosJSON}
+            style={{ display: "none" }}
+          />
+        </label>
+      </div>
 
       <main className="app-main">
-      {tabActiva === "equipo" && (
-        <EquipoTab empleados={empleados} setEmpleados={setEmpleados} />
-      )}
+        {tabActiva === "equipo" && (
+          <EquipoTab
+            empleados={empleados}
+            setEmpleados={setEmpleados}
+            turnos={turnos}
+            ausencias={ausencias}
+            onBorrarEmpleado={borrarEmpleado}
+          />
+        )}
 
-      {tabActiva === "planning" && (
-        <PlanningTab
-          empleados={empleados}
-          turnos={turnos}
-          setTurnos={setTurnos}
-          ausencias={ausencias}
-          notas={notas}
-          setNotas={setNotas}
-          notasDiaGlobal={notasDiaGlobal}
-          setNotasDiaGlobal={setNotasDiaGlobal}
-          festivos={festivos}
-          setFestivos={setFestivos}
-          planningFecha={planningFecha}
-          setPlanningFecha={setPlanningFecha}
-        />
-      )}
+        {tabActiva === "planning" && (
+          <PlanningTab
+            empleados={empleados}
+            turnos={turnos}
+            setTurnos={setTurnos}
+            ausencias={ausencias}
+            notas={notas}
+            setNotas={setNotas}
+            notasDiaGlobal={notasDiaGlobal}
+            setNotasDiaGlobal={setNotasDiaGlobal}
+            festivos={festivos}
+            setFestivos={setFestivos}
+            planningFecha={planningFecha}
+            setPlanningFecha={setPlanningFecha}
+          />
+        )}
 
-      {tabActiva === "festivos" && (
-        <FestivosTab
-          festivos={festivos}
-          setFestivos={setFestivos}
-          planningFecha={planningFecha}
-          setPlanningFecha={setPlanningFecha}
-          exportarFestivosCSV={exportarFestivosCSV}
-        />
-      )}
+        {tabActiva === "festivos" && (
+          <FestivosTab
+            festivos={festivos}
+            setFestivos={setFestivos}
+            planningFecha={planningFecha}
+            setPlanningFecha={setPlanningFecha}
+          />
+        )}
 
-      {tabActiva === "ausencias" && (
-        <AusenciasTab
-          empleados={empleados}
-          ausencias={ausencias}
-          setAusencias={setAusencias}
-        />
-      )}
+        {tabActiva === "ausencias" && (
+          <AusenciasTab empleados={empleados} ausencias={ausencias} setAusencias={setAusencias} />
+        )}
 
-      {tabActiva === "resumen" && (
-        <ResumenTab
-          empleados={empleados}
-          turnos={turnos}
-          ausencias={ausencias}
-        />
-      )}
-    </main>
+        {tabActiva === "resumen" && (
+          <ResumenTab empleados={empleados} turnos={turnos} ausencias={ausencias} />
+        )}
+      </main>
     </div>
   );
 }

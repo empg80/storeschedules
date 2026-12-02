@@ -1,11 +1,6 @@
 import { useState } from "react";
-
-function formatoFechaISO(anio, mes0, dia) {
-  const y = anio;
-  const m = String(mes0 + 1).padStart(2, "0");
-  const d = String(dia).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+import { isoDesdePartes as formatoFechaISO } from "./utils/fechas";
+import { colorChipAusencia, etiquetaAusencia } from "./utils/ausenciasColor";
 
 function ResumenTab({ empleados, turnos, ausencias }) {
   const [empleadoId, setEmpleadoId] = useState("");
@@ -240,27 +235,10 @@ const semanas = construirDiasMes();
       padding: "2px 4px",
       borderRadius: 2,
       color: "#fff",
-      background:
-        a.tipo === "VACACIONES"
-          ? "#3f51b5" // azul
-          : a.tipo === "PERMISO"
-          ? "#ff9800" // naranja
-          : a.tipo === "BAJA_MEDICA"
-          ? "#e91e63" // rosa/rojo
-          : a.tipo === "AUSENCIA_INJUSTIFICADA"
-          ? "#9c27b0" // morado
-          : "#9e9e9e", // por defecto
+      background: colorChipAusencia(a.tipo),
     }}
   >
-    {a.tipo === "VACACIONES"
-      ? "Vacaciones"
-      : a.tipo === "PERMISO"
-      ? "Permiso"
-      : a.tipo === "BAJA_MEDICA"
-      ? "Baja médica"
-      : a.tipo === "AUSENCIA_INJUSTIFICADA"
-      ? "Ausencia injustificada"
-      : a.tipo}
+    {etiquetaAusencia(a.tipo)}
   </div>
 ))}
 

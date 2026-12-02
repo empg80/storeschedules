@@ -1,14 +1,99 @@
+:root {
+  /* Paleta suave para trabajar muchas horas: fondo cálido, poco contraste extremo y colores apagados */
+  --pri: #3d7a78; /* color de acento (se puede cambiar en Personalizar) */
+  --pri2: color-mix(in srgb, var(--pri) 88%, white);
+  --pri-soft: color-mix(in srgb, var(--pri) 10%, white);
+  --pri-border: color-mix(in srgb, var(--pri) 35%, white);
+  --pri-ring: color-mix(in srgb, var(--pri) 22%, transparent);
+  --ink: #2b333b; /* texto: gris muy oscuro, no negro puro */
+  --ink2: #46505a;
+  --mut: #6d7781;
+  --line: #e2e5e1;
+  --bg: #f2f3ef; /* fondo gris cálido, menos brillo que el blanco */
+  --card: #fcfcfa;
+  --panel: #f6f7f3;
+  --turno: #5b9478; /* verde apagado para los turnos */
+  --danger: #b05a52;
+  --danger-soft: #f8ecea;
+  --festivo: #b05a52;
+  --festivo-soft: #f8ecea;
+  --ok: #4f8a68;
+  --warn: #b07a2a;
+  --rad: 14px;
+  --sh: 0 1px 2px rgba(30, 40, 35, 0.04), 0 4px 14px rgba(30, 40, 35, 0.05);
+  --pri-text: var(--pri); /* acento usado como color de texto */
+  --texto-sobre: #fdfdfb; /* texto sobre fondos de color (turnos, chips) */
+  --nota-bg: #f8f2e2;
+  --nota-borde: #e8dab2;
+  --nota-texto: #6e5a3a;
+  color-scheme: light;
+}
+
+/* Modo oscuro: grises azulados suaves, sin negro puro ni blanco puro */
+:root[data-tema="oscuro"] {
+  --bg: #1a1e21;
+  --card: #22272b;
+  --panel: #292f34;
+  --line: #353c42;
+  --ink: #d8dde1;
+  --ink2: #bcc3c9;
+  --mut: #8d969e;
+  --pri-soft: color-mix(in srgb, var(--pri) 20%, var(--card));
+  --pri-border: color-mix(in srgb, var(--pri) 50%, var(--card));
+  --pri-ring: color-mix(in srgb, var(--pri) 35%, transparent);
+  --pri-text: color-mix(in srgb, var(--pri) 55%, white);
+  --turno: #4d8468;
+  --danger: #d08a83;
+  --danger-soft: #3a2b2a;
+  --festivo: #d08a83;
+  --festivo-soft: #3a2b2a;
+  --ok: #78b493;
+  --warn: #d6a75e;
+  --texto-sobre: #f1f4f2;
+  --nota-bg: #37311f;
+  --nota-borde: #574b2c;
+  --nota-texto: #e3d3a5;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #f5f5f5;
-  color: #333;
+  font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
   min-height: 100vh;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 0;
+  border-color: var(--pri2);
+  box-shadow: 0 0 0 4px var(--pri-ring);
+}
+
+h2 {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  margin: 0 0 16px;
 }

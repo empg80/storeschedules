@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatoFechaISO } from "./utils/fechas";
+import { formatoFechaISO, parseISO } from "./utils/fechas";
 import { descargarCSV } from "./utils/csv";
 
 function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha }) {
@@ -68,176 +68,89 @@ function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha })
     reader.readAsText(file, "utf-8");
   }
 
-  // ...resto de FestivosTab (JSX)
+  const fechaLarga = (iso) =>
+    parseISO(iso).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div
-    style={{
-        minHeight: "100vh",
-        display: "flex",
-        justifyContent: "center",   // centrado horizontal
-        alignItems: "flex-start",    // pegado arriba
-        paddingTop: 40,              // separacion desde arriba
-        background: "#f0f0f0",
-    }}
-    >
-      <div
-        style={{
-          width: "90%",
-          maxWidth: 900,
-          background: "white",
-          padding: 20,
-          borderRadius: 8,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-        }}
-      >
-        <h2>Gestión de festivos</h2>
+    <section className="app-tab">
+      <h2>Festivos de la tienda</h2>
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-  <button
-    onClick={exportarFestivosCSV}
-    style={{
-      padding: "6px 12px",
-      background: "#4CAF50",
-      color: "white",
-      border: "none",
-      borderRadius: 4,
-      cursor: "pointer",
-    }}
-  >
-    Exportar festivos (CSV)
-  </button>
-
-  <label
-    style={{
-      padding: "6px 12px",
-      background: "#2196F3",
-      color: "white",
-      borderRadius: 4,
-      cursor: "pointer",
-    }}
-  >
-    Importar festivos (CSV)
-    <input
-      type="file"
-      accept=".csv,text/csv"
-      onChange={handleImportFestivosCSV}
-      style={{ display: "none" }}
-    />
-  </label>
-</div>
-
-
-        {/* Selector de día rápido (reutilizamos planningFecha) */}
-        <div style={{ marginBottom: 12 }}>
-          <button onClick={() => {
-            const d = new Date(planningFecha);
-            d.setDate(d.getDate() - 1);
-            setPlanningFecha(d);
-          }}>
-            ◀ Día anterior
-          </button>
-
-          <span style={{ margin: "0 10px" }}>
-            {planningFecha.toLocaleDateString("es-ES", {
-              weekday: "long",
-              day: "2-digit",
-              month: "long",
-              year: "numeric",
-            })}
-          </span>
-
-          <button onClick={() => {
-            const d = new Date(planningFecha);
-            d.setDate(d.getDate() + 1);
-            setPlanningFecha(d);
-          }}>
-            Día siguiente ▶
+      <div className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div className="row">
+            <button className="btn btn-icon" onClick={() => cambiar(-1)} title="Día anterior">
+              ‹
+            </button>
+            <b style={{ textTransform: "capitalize" }}>
+              {planningFecha.toLocaleDateString("es-ES", {
+                weekday: "long",
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+              })}
+            </b>
+            <button className="btn btn-icon" onClick={() => cambiar(1)} title="Día siguiente">
+              ›
+            </button>
+          </div>
+          <button
+            className={"btn " + (esFestivoActual ? "btn-danger" : "btn-primary")}
+            onClick={() => toggleFestivoFecha(fechaISOActual)}
+          >
+            {esFestivoActual ? "Quitar festivo en este día" : "Marcar este día como festivo"}
           </button>
         </div>
+        {esFestivoActual && <div className="banner banner--festivo" style={{ marginTop: 12, marginBottom: 0 }}>🎉 Este día está marcado como festivo.</div>}
+      </div>
 
-        <button
-          onClick={() => toggleFestivoFecha(fechaISOActual)}
-          style={{
-            marginBottom: 10,
-            padding: "6px 12px",
-            background: esFestivoActual ? "#f44336" : "#4CAF50",
-            color: "white",
-            border: "none",
-            borderRadius: 4,
-            cursor: "pointer",
-          }}
-        >
-          {esFestivoActual
-            ? "Quitar festivo en este día"
-            : "Marcar este día como festivo"}
-        </button>
-
-        {esFestivoActual && (
-          <div style={{ fontSize: 12, color: "red", marginBottom: 10 }}>
-            Este día está marcado como festivo.
+      <div className="panel">
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+          <div className="panel-title" style={{ margin: 0 }}>
+            Festivos configurados ({festivosLista.length})
           </div>
-        )}
-
-        {/* Lista editable de todos los festivos */}
-        <div
-          style={{
-            marginTop: 16,
-            padding: 10,
-            border: "1px solid #ddd",
-            borderRadius: 4,
-            background: "#fafafa",
-            maxHeight: 250,
-            overflowY: "auto",
-          }}
-        >
-          <div style={{ fontWeight: "bold", marginBottom: 6 }}>
-            Festivos configurados
+          <div className="row">
+            <button className="btn btn-sm" onClick={exportarFestivosCSV}>
+              ⬇ Exportar (CSV)
+            </button>
+            <label className="btn btn-sm">
+              ⬆ Importar (CSV)
+              <input type="file" accept=".csv,text/csv" onChange={handleImportFestivosCSV} style={{ display: "none" }} />
+            </label>
           </div>
+        </div>
 
-          {festivosLista.length > 0 ? (
-            festivosLista
+        {festivosLista.length > 0 ? (
+          <div className="chips">
+            {festivosLista
               .slice()
               .sort()
               .map((f) => (
-                <div
-                  key={f}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "4px 0",
-                    borderBottom: "1px solid #eee",
-                  }}
-                >
-                  <span>{f}</span>
+                <span key={f} className="chip">
+                  {fechaLarga(f)}
                   <button
-                    onClick={() =>
-                      setFestivos((prev) => prev.filter((x) => x !== f))
-                    }
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "#f44336",
-                      cursor: "pointer",
-                    }}
+                    className="chip-btn"
+                    title="Quitar"
+                    onClick={() => setFestivos((prev) => prev.filter((x) => x !== f))}
                   >
-                    Quitar
+                    ✕
                   </button>
-                </div>
-              ))
-          ) : (
-            <div style={{ fontStyle: "italic", fontSize: 12 }}>
-              No hay festivos configurados.
-            </div>
-          )}
-        </div>
+                </span>
+              ))}
+          </div>
+        ) : (
+          <p className="muted">No hay festivos configurados.</p>
+        )}
 
-        {/* Entrada manual de fecha (por si quieres añadir rápido) */}
-        <FestivoManualForm onAdd={toggleFestivoFecha} />
+        <FestivoManualForm onAdd={(f) => !festivosLista.includes(f) && toggleFestivoFecha(f)} />
       </div>
-    </div>
+    </section>
   );
+
+  function cambiar(delta) {
+    const d = new Date(planningFecha);
+    d.setDate(d.getDate() + delta);
+    setPlanningFecha(d);
+  }
 }
 
 function FestivoManualForm({ onAdd }) {
@@ -251,17 +164,12 @@ function FestivoManualForm({ onAdd }) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{ marginTop: 16, display: "flex", gap: 8, alignItems: "center" }}
-    >
-      <label style={{ fontSize: 12 }}>Añadir festivo:</label>
-      <input
-        type="date"
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
-      />
-      <button type="submit">Añadir</button>
+    <form onSubmit={handleSubmit} className="row" style={{ marginTop: 16 }}>
+      <span className="muted">Añadir festivo:</span>
+      <input type="date" value={valor} onChange={(e) => setValor(e.target.value)} />
+      <button type="submit" className="btn btn-sm btn-primary">
+        Añadir
+      </button>
     </form>
   );
 }

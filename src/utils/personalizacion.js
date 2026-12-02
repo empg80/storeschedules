@@ -16,7 +16,14 @@ export const PERSONALIZACION_POR_DEFECTO = {
   nombre: "Gestión de Horarios",
   logo: null, // data URL de la imagen
   color: COLORES_ACENTO[0].color,
+  tema: "sistema", // "sistema" | "claro" | "oscuro"
 };
+
+export const TEMAS = [
+  { id: "sistema", nombre: "Automático" },
+  { id: "claro", nombre: "Claro" },
+  { id: "oscuro", nombre: "Oscuro" },
+];
 
 function leer() {
   try {
@@ -47,6 +54,19 @@ export function usePersonalizacion() {
     );
     document.title = valor.nombre || PERSONALIZACION_POR_DEFECTO.nombre;
   }, [valor]);
+
+  // Tema claro/oscuro; en "Automático" sigue la configuración del sistema y sus cambios
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const aplicar = () => {
+      const oscuro = valor.tema === "oscuro" || (valor.tema !== "claro" && media?.matches);
+      document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+    };
+    aplicar();
+    if (valor.tema === "claro" || valor.tema === "oscuro" || !media) return undefined;
+    media.addEventListener("change", aplicar);
+    return () => media.removeEventListener("change", aplicar);
+  }, [valor.tema]);
 
   return [valor, setValor];
 }

@@ -1,11 +1,7 @@
 import { useState } from "react";
-import { isoDesdePartes as formatoFechaISO } from "./utils/fechas";
-import {
-  TIPOS_AUSENCIA,
-  colorChipAusencia,
-  colorFondoAusencia,
-  etiquetaAusencia,
-} from "./utils/ausenciasColor";
+import SelectorMes from "./SelectorMes";
+import { DIAS_CORTOS, isoDesdePartes, semanasDelMes } from "./utils/fechas";
+import { TIPOS_AUSENCIA, colorChipAusencia, colorFondoAusencia, etiquetaAusencia } from "./utils/ausenciasColor";
 
 function AusenciasTab({ empleados, ausencias, setAusencias }) {
   const [empleadoId, setEmpleadoId] = useState("");
@@ -27,226 +23,123 @@ function AusenciasTab({ empleados, ausencias, setAusencias }) {
     });
   }
 
-  function construirDiasMes() {
-    const primerDia = new Date(anio, mes, 1);
-    const ultimoDia = new Date(anio, mes + 1, 0);
-    const numDias = ultimoDia.getDate();
-
-
-    let offset = primerDia.getDay() - 1; // 0=Dom,1=Lun...
-    if (offset < 0) offset = 6;
-
-
-    const semanas = [];
-    let diaActual = 1;
-    for (let fila = 0; fila < 6; fila++) {
-      const filaDias = [];
-      for (let col = 0; col < 7; col++) {
-        if ((fila === 0 && col < offset) || diaActual > numDias) {
-          filaDias.push(null);
-        } else {
-          filaDias.push(diaActual);
-          diaActual++;
-        }
-      }
-      semanas.push(filaDias);
-      if (diaActual > numDias) break;
-    }
-    return semanas;
-  }
-
-
-  const semanas = construirDiasMes();
+  const semanas = semanasDelMes(anio, mes);
+  const prefijoMes = isoDesdePartes(anio, mes, 1).slice(0, 7);
+  const delMes = ausencias.filter((a) => a.empleadoId === empleadoId && a.fecha.startsWith(prefijoMes));
+  const recuento = Object.keys(TIPOS_AUSENCIA)
+    .map((t) => [t, delMes.filter((a) => a.tipo === t).length])
+    .filter(([, n]) => n > 0);
+  const diasVacacionesAnio = ausencias.filter(
+    (a) => a.empleadoId === empleadoId && a.tipo === "VACACIONES" && a.fecha.startsWith(String(anio))
+  ).length;
 
   return (
     <section className="app-tab">
-       
       <h2>Vacaciones / Ausencias</h2>
 
-
-      {/* Controles */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 10,
-          marginBottom: 15,
-          alignItems: "flex-end",
-          background: "#fafafa",
-          padding: 10,
-          borderRadius: 4,
-        }}
-      >
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Empleado
-          <select
-            value={empleadoId}
-            onChange={(e) => setEmpleadoId(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
-          >
-            <option value="">Selecciona...</option>
-            {empleados.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-        Tipo
-        <select
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
-        >
-            {Object.entries(TIPOS_AUSENCIA).map(([clave, t]) => (
-              <option key={clave} value={clave}>
-                {t.label}
-              </option>
-            ))}
-        </select>
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Mes
-          <select
-            value={mes}
-            onChange={(e) => setMes(Number(e.target.value))}
-            style={{ marginTop: 4, padding: 6 }}
-          >
-            {[
-              "Enero",
-              "Febrero",
-              "Marzo",
-              "Abril",
-              "Mayo",
-              "Junio",
-              "Julio",
-              "Agosto",
-              "Septiembre",
-              "Octubre",
-              "Noviembre",
-              "Diciembre",
-            ].map((nombre, index) => (
-              <option key={index} value={index}>
-                {nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Año
-          <input
-            type="number"
-            value={anio}
-            onChange={(e) => setAnio(Number(e.target.value))}
-            style={{ marginTop: 4, padding: 6, width: 100 }}
-          />
-        </label>
+      <div className="panel">
+        <div className="form-row">
+          <label className="field">
+            Empleado
+            <select value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
+              <option value="">Selecciona…</option>
+              {empleados.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="field">
+            Tipo a marcar
+            <div className="chips">
+              {Object.entries(TIPOS_AUSENCIA).map(([clave, t]) => (
+                <button
+                  key={clave}
+                  type="button"
+                  className={"chip chip--btn" + (tipo === clave ? " chip--active" : "")}
+                  onClick={() => setTipo(clave)}
+                >
+                  <span className="dot" style={{ background: t.chip }} />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field" style={{ marginLeft: "auto" }}>
+            Mes
+            <SelectorMes
+              mes={mes}
+              anio={anio}
+              onCambiar={(m, a) => {
+                setMes(m);
+                setAnio(a);
+              }}
+            />
+          </div>
+        </div>
       </div>
 
-
-      <p style={{ fontSize: 13, color: "#555" }}>
-        Elige empleado y tipo, y pulsa sobre un día para marcarlo. Pulsar de nuevo
-        lo quita; si el día ya tiene otro tipo, se cambia al seleccionado.
+      <p className="muted">
+        {empleadoId
+          ? "Pulsa un día para marcarlo. Pulsar de nuevo lo quita; si el día ya tiene otro tipo, se cambia al seleccionado."
+          : "Elige un empleado para ver y marcar sus ausencias."}
       </p>
 
+      {empleadoId && (
+        <div className="row" style={{ marginBottom: 12 }}>
+          {recuento.length === 0 && <span className="muted">Sin ausencias este mes.</span>}
+          {recuento.map(([t, n]) => (
+            <span key={t} className="chip">
+              <span className="dot" style={{ background: colorChipAusencia(t) }} />
+              {etiquetaAusencia(t)}: <b>{n}</b>
+            </span>
+          ))}
+          <span className="muted" style={{ marginLeft: "auto" }}>
+            Vacaciones en {anio}: <b>{diasVacacionesAnio}</b> días
+          </span>
+        </div>
+      )}
 
-      {/* Calendario */}
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-        }}
-      >
-        <thead>
-          <tr>
-            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-              <th
-                key={d}
-                style={{
-                  border: "1px solid #ddd",
-                  padding: 6,
-                  fontSize: 12,
-                  background: "#f0f0f0",
-                }}
-              >
-                {d}
-              </th>
+      <div className="table-wrapper">
+        <table className="calendario">
+          <thead>
+            <tr>
+              {DIAS_CORTOS.map((d) => (
+                <th key={d}>{d}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {semanas.map((fila, i) => (
+              <tr key={i}>
+                {fila.map((dia, j) => {
+                  if (!dia) return <td key={j} className="cal-vacio" />;
+                  const fechaISO = isoDesdePartes(anio, mes, dia);
+                  const aus = ausencias.find((a) => a.empleadoId === empleadoId && a.fecha === fechaISO);
+                  return (
+                    <td
+                      key={j}
+                      onClick={() => toggleAusencia(fechaISO)}
+                      className={empleadoId ? "cal-clicable" : ""}
+                      style={aus ? { background: colorFondoAusencia(aus.tipo) } : undefined}
+                    >
+                      <span className="cal-num">{dia}</span>
+                      {aus && (
+                        <span className="cal-chip" style={{ background: colorChipAusencia(aus.tipo) }}>
+                          {etiquetaAusencia(aus.tipo)}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-  {semanas.map((fila, i) => (
-    <tr key={i}>
-      {fila.map((dia, j) => {
-        if (!dia) {
-          return (
-            <td
-              key={j}
-              style={{
-                border: "1px solid #ddd",
-                padding: 6,
-                height: 60,
-                backgroundColor: "#fff",
-              }}
-            ></td>
-          );
-        }
-
-        const fechaISO = formatoFechaISO(anio, mes, dia);
-
-        const ausenciasDia = ausencias.filter(
-          (a) => a.empleadoId === empleadoId && a.fecha === fechaISO
-        );
-        const tieneAusencia = ausenciasDia.length > 0;
-        const tipoDia = tieneAusencia ? ausenciasDia[0].tipo : null;
-
-        return (
-          <td
-            key={j}
-            onClick={() => empleadoId && toggleAusencia(fechaISO)}
-            style={{
-              border: "1px solid #ddd",
-              padding: 6,
-              height: 60,
-              fontSize: 12,
-              cursor: empleadoId ? "pointer" : "default",
-              backgroundColor: tieneAusencia
-                ? colorFondoAusencia(tipoDia)
-                : "#fff",
-            }}
-          >
-            <span style={{ fontWeight: "bold" }}>{dia}</span>
-            {tieneAusencia && (
-              <div
-                style={{
-                  marginTop: 4,
-                  fontSize: 11,
-                  background: colorChipAusencia(tipoDia),
-                  color: "#fff",
-                  padding: "2px 4px",
-                  borderRadius: 2,
-                  display: "inline-block",
-                }}
-              >
-                {etiquetaAusencia(tipoDia)}
-              </div>
-            )}
-          </td>
-        );
-      })}
-    </tr>
-  ))}
-</tbody>
-
-      </table>
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
-
 
 export default AusenciasTab;

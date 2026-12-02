@@ -56,7 +56,7 @@
 
 .app-nav-button--active {
   background: var(--card);
-  color: var(--pri);
+  color: var(--pri-text);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
@@ -119,7 +119,7 @@
 .btn-dark {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--card);
 }
 
 .btn-danger {
@@ -128,7 +128,7 @@
 
 .btn-danger:hover:not(:disabled) {
   background: var(--danger-soft);
-  border-color: color-mix(in srgb, var(--danger) 35%, white);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--card));
 }
 
 .btn-sm {
@@ -270,7 +270,7 @@
 }
 
 .chip-btn:hover {
-  color: var(--pri);
+  color: var(--pri-text);
 }
 
 /* ---------- Avisos ---------- */
@@ -286,21 +286,22 @@
 }
 
 .banner--info {
-  background: color-mix(in srgb, var(--ok) 10%, white);
-  border: 1px solid color-mix(in srgb, var(--ok) 30%, white);
+  background: color-mix(in srgb, var(--ok) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--card));
 }
 
 .banner--festivo {
   background: var(--festivo-soft);
-  border: 1px solid color-mix(in srgb, var(--festivo) 30%, white);
+  border: 1px solid color-mix(in srgb, var(--festivo) 30%, var(--card));
   color: var(--festivo);
   font-weight: 700;
   justify-content: center;
 }
 
 .banner--nota {
-  background: #f8f2e2;
-  border: 1px solid #e8dab2;
+  background: var(--nota-bg);
+  border: 1px solid var(--nota-borde);
+  color: var(--nota-texto);
 }
 
 /* ---------- Planning ---------- */
@@ -379,7 +380,7 @@
 
 .aus-mini {
   display: inline-block;
-  color: #fff;
+  color: var(--texto-sobre);
   font-size: 11px;
   font-weight: 700;
   border-radius: 6px;
@@ -396,11 +397,112 @@
   background: var(--panel);
 }
 
+/* ---------- Calendarios (Ausencias y Resumen) ---------- */
+.calendario {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 560px;
+}
+
+.calendario th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.calendario td {
+  border: 1px solid var(--line);
+  height: 72px;
+  padding: 6px;
+  vertical-align: top;
+  font-size: 12px;
+}
+
+.calendario--alto td {
+  height: 92px;
+}
+
+.calendario .cal-vacio {
+  background: var(--panel);
+}
+
+.calendario .cal-clicable {
+  cursor: pointer;
+}
+
+.calendario .cal-clicable:hover {
+  box-shadow: inset 0 0 0 2px var(--pri-border);
+}
+
+.calendario .cal-hoy {
+  box-shadow: inset 0 0 0 2px var(--pri);
+}
+
+.cal-num {
+  display: block;
+  font-weight: 700;
+  color: var(--ink2);
+  margin-bottom: 4px;
+}
+
+.cal-chip {
+  display: block;
+  color: var(--texto-sobre);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+}
+
+.segmentado {
+  display: inline-flex;
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.segmentado button {
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.segmentado button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
 /* ---------- Personalizar ---------- */
 .modal-fondo {
   position: fixed;
   inset: 0;
-  background: rgba(30, 36, 40, 0.35);
+  background: rgba(15, 20, 22, 0.45);
   display: grid;
   place-items: center;
   z-index: 50;
@@ -491,6 +593,18 @@
 }
 
 @media print {
+  /* Al imprimir, siempre colores claros para no gastar tinta */
+  :root:root[data-tema] {
+    --bg: #fff;
+    --card: #fff;
+    --panel: #f4f4f4;
+    --line: #ccc;
+    --ink: #111;
+    --ink2: #333;
+    --mut: #555;
+    --texto-sobre: #fff;
+    color-scheme: light;
+  }
   .app-header,
   .app-toolbar,
   .app-nav {

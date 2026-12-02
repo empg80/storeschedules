@@ -38,3 +38,23 @@ export function getISOWeekNumber(date) {
   const yearStart = new Date(d.getFullYear(), 0, 1);
   return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }
+
+export const MESES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+export const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+/** Semanas del mes (lunes a domingo) con el número de día o null en los huecos. */
+export function semanasDelMes(anio, mes0) {
+  const numDias = new Date(anio, mes0 + 1, 0).getDate();
+  const offset = (new Date(anio, mes0, 1).getDay() + 6) % 7; // 0 = lunes
+  const semanas = [];
+  let dia = 1 - offset;
+  while (dia <= numDias) {
+    semanas.push(Array.from({ length: 7 }, (_, i) => (dia + i >= 1 && dia + i <= numDias ? dia + i : null)));
+    dia += 7;
+  }
+  return semanas;
+}

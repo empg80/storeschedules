@@ -21,6 +21,40 @@
   --warn: #b07a2a;
   --rad: 14px;
   --sh: 0 1px 2px rgba(30, 40, 35, 0.04), 0 4px 14px rgba(30, 40, 35, 0.05);
+  --pri-text: var(--pri); /* acento usado como color de texto */
+  --texto-sobre: #fdfdfb; /* texto sobre fondos de color (turnos, chips) */
+  --nota-bg: #f8f2e2;
+  --nota-borde: #e8dab2;
+  --nota-texto: #6e5a3a;
+  color-scheme: light;
+}
+
+/* Modo oscuro: grises azulados suaves, sin negro puro ni blanco puro */
+:root[data-tema="oscuro"] {
+  --bg: #1a1e21;
+  --card: #22272b;
+  --panel: #292f34;
+  --line: #353c42;
+  --ink: #d8dde1;
+  --ink2: #bcc3c9;
+  --mut: #8d969e;
+  --pri-soft: color-mix(in srgb, var(--pri) 20%, var(--card));
+  --pri-border: color-mix(in srgb, var(--pri) 50%, var(--card));
+  --pri-ring: color-mix(in srgb, var(--pri) 35%, transparent);
+  --pri-text: color-mix(in srgb, var(--pri) 55%, white);
+  --turno: #4d8468;
+  --danger: #d08a83;
+  --danger-soft: #3a2b2a;
+  --festivo: #d08a83;
+  --festivo-soft: #3a2b2a;
+  --ok: #78b493;
+  --warn: #d6a75e;
+  --texto-sobre: #f1f4f2;
+  --nota-bg: #37311f;
+  --nota-borde: #574b2c;
+  --nota-texto: #e3d3a5;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
 }
 
 * {

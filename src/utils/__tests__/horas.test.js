@@ -50,3 +50,16 @@ describe("fechas y migración", () => {
     expect(migrarAusencias([{ tipo: "BAJA_MEDICA" }])[0].tipo).toBe("AUSENCIA_JUSTIFICADA");
   });
 });
+
+import { semanasDelMes } from "../fechas";
+describe("semanasDelMes", () => {
+  it("diciembre 2026 empieza en martes y tiene 5 semanas", () => {
+    const s = semanasDelMes(2026, 11);
+    expect(s[0]).toEqual([null, 1, 2, 3, 4, 5, 6]);
+    expect(s.length).toBe(5);
+    expect(s[4]).toEqual([28, 29, 30, 31, null, null, null]);
+  });
+  it("febrero 2027 empieza en lunes", () => {
+    expect(semanasDelMes(2027, 1)[0][0]).toBe(1);
+  });
+});

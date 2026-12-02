@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { COLORES_ACENTO, PERSONALIZACION_POR_DEFECTO, prepararLogo } from "./utils/personalizacion";
+import { COLORES_ACENTO, PERSONALIZACION_POR_DEFECTO, TEMAS, prepararLogo } from "./utils/personalizacion";
 
 /** Ventana para poner el nombre, el logo y el color de la empresa. */
 function Personalizacion({ valor, setValor, onCerrar }) {
@@ -80,6 +80,24 @@ function Personalizacion({ valor, setValor, onCerrar }) {
               />
             </label>
           </div>
+        </div>
+
+        <div className="field" style={{ marginTop: 14 }}>
+          Tema
+          <div className="segmentado">
+            {TEMAS.map((t) => (
+              <button
+                key={t.id}
+                className={valor.tema === t.id ? "on" : ""}
+                onClick={() => setValor((v) => ({ ...v, tema: t.id }))}
+              >
+                {t.nombre}
+              </button>
+            ))}
+          </div>
+          <span className="muted" style={{ fontWeight: 400 }}>
+            El oscuro cansa menos la vista con poca luz. "Automático" sigue la configuración del ordenador.
+          </span>
         </div>
 
         <div className="row" style={{ marginTop: 20, justifyContent: "space-between" }}>

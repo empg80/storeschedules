@@ -1,247 +1,114 @@
 import { useState } from "react";
-import { isoDesdePartes as formatoFechaISO } from "./utils/fechas";
+import SelectorMes from "./SelectorMes";
+import { DIAS_CORTOS, formatoFechaISO, isoDesdePartes, semanasDelMes } from "./utils/fechas";
 import { colorChipAusencia, etiquetaAusencia } from "./utils/ausenciasColor";
+import { formatoHoras, horasEmpleadoEnRango } from "./utils/horas";
 
 function ResumenTab({ empleados, turnos, ausencias }) {
   const [empleadoId, setEmpleadoId] = useState("");
   const [mes, setMes] = useState(new Date().getMonth()); // 0-11
   const [anio, setAnio] = useState(new Date().getFullYear());
 
-  const empleadoSeleccionado = empleados.find((e) => (e.id) === (empleadoId));
-
-  function construirDiasMes() {
-    const primerDia = new Date(anio, mes, 1);
-    const ultimoDia = new Date(anio, mes + 1, 0);
-    const numDias = ultimoDia.getDate();
-
-    let offset = primerDia.getDay() - 1; // 0=Dom,1=Lun...
-    if (offset < 0) offset = 6;
-
-    const semanas = [];
-    let diaActual = 1;
-    for (let fila = 0; fila < 6; fila++) {
-      const filaDias = [];
-      for (let col = 0; col < 7; col++) {
-        if ((fila === 0 && col < offset) || diaActual > numDias) {
-          filaDias.push(null);
-        } else {
-          filaDias.push(diaActual);
-          diaActual++;
-        }
-      }
-      semanas.push(filaDias);
-      if (diaActual > numDias) break;
-    }
-    return semanas;
-  }
-
-const semanas = construirDiasMes();
-  const hoyISO = formatoFechaISO(
-    new Date().getFullYear(),
-    new Date().getMonth(),
-    new Date().getDate()
-  );
+  const empleado = empleados.find((e) => e.id === empleadoId);
+  const semanas = semanasDelMes(anio, mes);
+  const hoyISO = formatoFechaISO(new Date());
+  const desdeISO = isoDesdePartes(anio, mes, 1);
+  const hastaISO = isoDesdePartes(anio, mes, new Date(anio, mes + 1, 0).getDate());
+  const horasMes = empleado ? horasEmpleadoEnRango(empleado, turnos, ausencias, desdeISO, hastaISO) : 0;
+  const diasTrabajados = empleado
+    ? new Set(turnos.filter((t) => t.empleadoId === empleadoId && t.fecha >= desdeISO && t.fecha <= hastaISO).map((t) => t.fecha)).size
+    : 0;
 
   return (
     <section className="app-tab">
-
       <h2>Resumen mensual</h2>
 
-      {/* Controles */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 10,
-          marginBottom: 15,
-          alignItems: "flex-end",
-          background: "#fafafa",
-          padding: 10,
-          borderRadius: 4,
-        }}
-      >
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Empleado
-          <select
-            value={empleadoId}
-            onChange={(e) => setEmpleadoId(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
-          >
-            <option value="">Selecciona...</option>
-            {empleados.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Mes
-          <select
-            value={mes}
-            onChange={(e) => setMes(Number(e.target.value))}
-            style={{ marginTop: 4, padding: 6 }}
-          >
-            {[
-              "Enero",
-              "Febrero",
-              "Marzo",
-              "Abril",
-              "Mayo",
-              "Junio",
-              "Julio",
-              "Agosto",
-              "Septiembre",
-              "Octubre",
-              "Noviembre",
-              "Diciembre",
-            ].map((nombre, index) => (
-              <option key={index} value={index}>
-                {nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Año
-          <input
-            type="number"
-            value={anio}
-            onChange={(e) => setAnio(Number(e.target.value))}
-            style={{ marginTop: 4, padding: 6, width: 100 }}
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="btn btn-primary"
-          style={{ marginLeft: "auto" }}
-        >
-          Imprimir / PDF
-        </button>
+      <div className="panel">
+        <div className="form-row">
+          <label className="field">
+            Empleado
+            <select value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
+              <option value="">Selecciona…</option>
+              {empleados.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="field">
+            Mes
+            <SelectorMes
+              mes={mes}
+              anio={anio}
+              onCambiar={(m, a) => {
+                setMes(m);
+                setAnio(a);
+              }}
+            />
+          </div>
+          <button type="button" onClick={() => window.print()} className="btn btn-primary" style={{ marginLeft: "auto" }}>
+            Imprimir / PDF
+          </button>
+        </div>
       </div>
 
-      {/* Calendario */}
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-        }}
-      >
-        <thead>
-          <tr>
-            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-              <th
-                key={d}
-                style={{
-                  border: "1px solid #ddd",
-                  padding: 6,
-                  fontSize: 12,
-                  background: "#f0f0f0",
-                }}
-              >
-                {d}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {semanas.map((fila, i) => (
-            <tr key={i}>
-              {fila.map((dia, j) => {
-                if (!dia) {
-                  return (
-                    <td
-                      key={j}
-                      style={{
-                        border: "1px solid #ddd",
-                        padding: 6,
-                        height: 80,
-                        background: "#fff",
-                      }}
-                    ></td>
-                  );
-                }
+      {empleado ? (
+        <div className="row" style={{ marginBottom: 12 }}>
+          <span className="chip">
+            Horas del mes: <b>{formatoHoras(horasMes)} h</b>
+          </span>
+          <span className="chip">
+            Días con turno: <b>{diasTrabajados}</b>
+          </span>
+          <span className="muted">(las horas incluyen los días de vacaciones)</span>
+        </div>
+      ) : (
+        <p className="muted">Elige un empleado para ver su mes.</p>
+      )}
 
-                const fechaISO = formatoFechaISO(anio, mes, dia);
-
-                const turnosDia =
-                  empleadoSeleccionado && empleadoId
-                    ? turnos.filter(
-                        (t) =>
-                          t.empleadoId === empleadoId &&
-                          t.fecha === fechaISO
-                      )
-                    : [];
-
-                const ausenciasDia =
-                  empleadoSeleccionado && empleadoId
-                    ? ausencias.filter(
-                        (a) =>
-                          a.empleadoId === empleadoId &&
-                          a.fecha === fechaISO
-                      )
-                    : [];
-
-                const esHoy = fechaISO === hoyISO;
-
-                return (
-                  <td
-                    key={j}
-                    style={{
-                      border: "1px solid #ddd",
-                      padding: 6,
-                      height: 80,
-                      fontSize: 12,
-                      background: esHoy ? "#e3f2fd" : "#fff",
-                    }}
-                  >
-                    <span style={{ fontWeight: "bold" }}>{dia}</span>
-
-                    {/* Turnos */}
-                    {turnosDia.map((t) => (
-                      <div
-                        key={t.id}
-                        style={{
-                          marginTop: 2,
-                          fontSize: 11,
-                          background: "#4caf50",
-                          color: "#fff",
-                          padding: "2px 4px",
-                          borderRadius: 2,
-                        }}
-                      >
-                        {t.inicio}–{t.fin}
-                      </div>
-                    ))}
-
-                 {/* Ausencias */}
-{ausenciasDia.map((a) => (
-  <div
-    key={a.id}
-    style={{
-      marginTop: 2,
-      fontSize: 11,
-      padding: "2px 4px",
-      borderRadius: 2,
-      color: "#fff",
-      background: colorChipAusencia(a.tipo),
-    }}
-  >
-    {etiquetaAusencia(a.tipo)}
-  </div>
-))}
-
-                  </td>
-                );
-              })}
+      <div className="table-wrapper">
+        <table className="calendario calendario--alto">
+          <thead>
+            <tr>
+              {DIAS_CORTOS.map((d) => (
+                <th key={d}>{d}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {semanas.map((fila, i) => (
+              <tr key={i}>
+                {fila.map((dia, j) => {
+                  if (!dia) return <td key={j} className="cal-vacio" />;
+                  const fechaISO = isoDesdePartes(anio, mes, dia);
+                  const turnosDia = empleado
+                    ? turnos.filter((t) => t.empleadoId === empleadoId && t.fecha === fechaISO)
+                    : [];
+                  const ausenciasDia = empleado
+                    ? ausencias.filter((a) => a.empleadoId === empleadoId && a.fecha === fechaISO)
+                    : [];
+                  return (
+                    <td key={j} className={fechaISO === hoyISO ? "cal-hoy" : ""}>
+                      <span className="cal-num">{dia}</span>
+                      {turnosDia.map((t) => (
+                        <span key={t.id} className="cal-chip" style={{ background: "var(--turno)" }}>
+                          {t.inicio}–{t.fin}
+                        </span>
+                      ))}
+                      {ausenciasDia.map((a) => (
+                        <span key={a.id} className="cal-chip" style={{ background: colorChipAusencia(a.tipo) }}>
+                          {etiquetaAusencia(a.tipo)}
+                        </span>
+                      ))}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

@@ -533,7 +533,7 @@ function exportarVistaSemanalACSV() {
       <div
         style={{
           marginLeft: 150,
-          borderLeft: "1px solid #ddd",
+          borderLeft: "1px solid var(--line)",
           marginBottom: 4,
         }}
       >
@@ -547,7 +547,7 @@ function exportarVistaSemanalACSV() {
                   flex: 1,
                   textAlign: "center",
                   fontSize: 11,
-                  borderRight: "1px solid #eee",
+                  borderRight: "1px solid var(--line)",
                   padding: "4px 0",
                   fontWeight: "bold",
                 }}
@@ -560,7 +560,7 @@ function exportarVistaSemanalACSV() {
       </div>
 
       {/* Grid por empleado */}
-      <div style={{ borderTop: "1px solid #ddd" }}>
+      <div style={{ borderTop: "1px solid var(--line)" }}>
         {empleados.map((emp) => {
             const turnosDia = turnos.filter(
                 (t) => t.empleadoId === emp.id && t.fecha === fechaISOActual
@@ -579,7 +579,7 @@ function exportarVistaSemanalACSV() {
                 <div
                     key={emp.id}
                     style={{
-                        borderBottom: "1px solid #eee",
+                        borderBottom: "1px solid var(--line)",
                         padding: "4px 0",
                         minHeight: 40,                        
                     }}
@@ -611,7 +611,7 @@ function exportarVistaSemanalACSV() {
                           fontSize: 11,
                           border: "1px solid var(--pri)",
                           background: "var(--pri-soft)",
-                          color: "var(--pri)",
+                          color: "var(--pri-text)",
                           borderRadius: 3,
                           cursor: "pointer",
                         }}
@@ -631,9 +631,9 @@ function exportarVistaSemanalACSV() {
                         : "var(--card)",
                     backgroundImage: tieneAusencia
                         ? "none"
-                        : "linear-gradient(to right, #fafafa 1px, transparent 1px)",
+                        : "linear-gradient(to right, var(--line) 1px, transparent 1px)",
                     backgroundSize: `calc(100% / ${NUM_HORAS}) 100%`,
-                    borderLeft: "1px solid #ddd",
+                    borderLeft: "1px solid var(--line)",
 }}
 >
                     {turnosDia.map((t) => {
@@ -661,7 +661,7 @@ function exportarVistaSemanalACSV() {
                                     top: 4,
                                     height: 24,
                                     background: "var(--turno)",
-                                    color: "var(--card)",
+                                    color: "var(--texto-sobre)",
                                     fontSize: 11,
                                     padding: "2px 4px",
                                     borderRadius: 3,
@@ -685,7 +685,7 @@ function exportarVistaSemanalACSV() {
                                     style={{
                                     background: "transparent",
                                     border: "none",
-                                    color: "var(--card)",
+                                    color: "var(--texto-sobre)",
                                     cursor: "pointer",
                                     fontSize: 12,
                                     padding: 0,
@@ -698,7 +698,7 @@ function exportarVistaSemanalACSV() {
                                     style={{
                                     background: "transparent",
                                     border: "none",
-                                    color: "var(--card)",
+                                    color: "var(--texto-sobre)",
                                     cursor: "pointer",
                                     marginLeft: 4,
                                     fontSize: 12,
@@ -719,7 +719,7 @@ function exportarVistaSemanalACSV() {
         fontSize: 11,
         padding: "2px 4px",
         borderRadius: 2,
-        color: "var(--card)",
+        color: "var(--texto-sobre)",
         background: colorChipAusencia(tipoAusencia),
       }}
     >
@@ -738,9 +738,9 @@ function exportarVistaSemanalACSV() {
               fontSize: 11,
               padding: "2px 4px",
               borderRadius: 2,
-              background: "#fff8e1",
-              border: "1px solid #ffecb3",
-              color: "#795548",
+              background: "var(--nota-bg)",
+              border: "1px solid var(--nota-borde)",
+              color: "var(--nota-texto)",
               display: "flex",
               alignItems: "center",
               gap: 8,
@@ -753,7 +753,7 @@ function exportarVistaSemanalACSV() {
                 fontSize: 10,
                 padding: "0 4px",
                 borderRadius: 2,
-                border: "1px solid #ccc",
+                border: "1px solid var(--line)",
                 cursor: "pointer",
               }}
             >
@@ -874,7 +874,7 @@ function exportarVistaSemanalACSV() {
         <td
           style={{
             textAlign: "right",
-            color: row.horasExtra > 0 ? "red" : "inherit",
+            color: row.horasExtra > 0 ? "var(--warn)" : "inherit",
           }}
         >
           {formatoHoras(row.horasExtra)}

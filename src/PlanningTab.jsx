@@ -628,7 +628,7 @@ function exportarVistaSemanalACSV() {
                     height: 32,
                     backgroundColor: tieneAusencia
                         ? colorFondoAusencia(tipoAusencia)   // mismo helper que en Ausencias
-                        : "#fff",
+                        : "var(--card)",
                     backgroundImage: tieneAusencia
                         ? "none"
                         : "linear-gradient(to right, #fafafa 1px, transparent 1px)",
@@ -661,7 +661,7 @@ function exportarVistaSemanalACSV() {
                                     top: 4,
                                     height: 24,
                                     background: "var(--turno)",
-                                    color: "#fff",
+                                    color: "var(--card)",
                                     fontSize: 11,
                                     padding: "2px 4px",
                                     borderRadius: 3,
@@ -685,7 +685,7 @@ function exportarVistaSemanalACSV() {
                                     style={{
                                     background: "transparent",
                                     border: "none",
-                                    color: "#fff",
+                                    color: "var(--card)",
                                     cursor: "pointer",
                                     fontSize: 12,
                                     padding: 0,
@@ -698,7 +698,7 @@ function exportarVistaSemanalACSV() {
                                     style={{
                                     background: "transparent",
                                     border: "none",
-                                    color: "#fff",
+                                    color: "var(--card)",
                                     cursor: "pointer",
                                     marginLeft: 4,
                                     fontSize: 12,
@@ -719,7 +719,7 @@ function exportarVistaSemanalACSV() {
         fontSize: 11,
         padding: "2px 4px",
         borderRadius: 2,
-        color: "#fff",
+        color: "var(--card)",
         background: colorChipAusencia(tipoAusencia),
       }}
     >
@@ -781,7 +781,7 @@ function exportarVistaSemanalACSV() {
           style={{
             maxWidth: 700,
             width: "100%",
-            background: "#fff",
+            background: "var(--card)",
             borderRadius: 12,
             boxShadow: "var(--sh)",
             border: "1px solid var(--line)",
@@ -790,8 +790,8 @@ function exportarVistaSemanalACSV() {
         >
           <div
             style={{
-              background: "var(--ink)",
-              color: "#fff",
+              background: "var(--pri-soft)",
+              color: "var(--ink)",
               padding: "10px 16px",
               display: "flex",
               justifyContent: "space-between",
@@ -846,9 +846,9 @@ function exportarVistaSemanalACSV() {
 
     let colorSemana = "inherit";
     if (diferencia === 0) {
-      colorSemana = "green";   // justo base horaria
+      colorSemana = "var(--ok)";   // justo base horaria
     } else if (diferencia < 0) {
-      colorSemana = "red";     // por debajo de base
+      colorSemana = "var(--danger)";     // por debajo de base
     }
 
     return (

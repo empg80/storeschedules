@@ -21,6 +21,7 @@ Live demo: https://storeschedules.netlify.app/
 - Vacation and absence tracking with colored days
 - Local data persistence using `localStorage`
 - Import and export all data as a JSON file
+- Customizable name, logo and accent color (soft, eye-friendly palette by default)
 
 ## Tech Stack
 

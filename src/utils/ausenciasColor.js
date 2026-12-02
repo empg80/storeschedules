@@ -1,11 +1,11 @@
-// Tipos de ausencia: etiqueta, letra corta y colores en un único sitio.
+// Tipos de ausencia: etiqueta, letra corta y colores (apagados, suaves para la vista) en un único sitio.
 // "Baja médica" se sustituye por "Ausencia justificada" para no guardar datos
 // de salud (categoría especial del RGPD) en el planning.
 export const TIPOS_AUSENCIA = {
-  VACACIONES: { label: "Vacaciones", letra: "V", chip: "#3f51b5", fondo: "rgba(33, 150, 243, 0.15)" },
-  PERMISO: { label: "Permiso", letra: "P", chip: "#ff9800", fondo: "rgba(255, 193, 7, 0.18)" },
-  AUSENCIA_JUSTIFICADA: { label: "Ausencia justificada", letra: "J", chip: "#e91e63", fondo: "rgba(244, 67, 54, 0.15)" },
-  AUSENCIA_INJUSTIFICADA: { label: "Ausencia injustificada", letra: "A", chip: "#9c27b0", fondo: "rgba(156, 39, 176, 0.15)" },
+  VACACIONES: { label: "Vacaciones", letra: "V", chip: "#5b7fa6", fondo: "rgba(91, 127, 166, 0.14)" },
+  PERMISO: { label: "Permiso", letra: "P", chip: "#b8894a", fondo: "rgba(184, 137, 74, 0.15)" },
+  AUSENCIA_JUSTIFICADA: { label: "Ausencia justificada", letra: "J", chip: "#ad6676", fondo: "rgba(173, 102, 118, 0.14)" },
+  AUSENCIA_INJUSTIFICADA: { label: "Ausencia injustificada", letra: "A", chip: "#82689c", fondo: "rgba(130, 104, 156, 0.14)" },
 };
 
 const info = (tipo) => TIPOS_AUSENCIA[tipo] || { label: tipo, letra: "?", chip: "#9e9e9e", fondo: "transparent" };

@@ -8,7 +8,8 @@ import ResumenTab from "./ResumenTab";
 import { usePersistentList } from "./utils/storage";
 import { migrarAusencias } from "./utils/ausenciasColor";
 import { PLANTILLAS_POR_DEFECTO } from "./utils/turnos";
-import logo from "./assets/logo-als.png";
+import Personalizacion from "./Personalizacion";
+import { usePersonalizacion } from "./utils/personalizacion";
 
 const TABS = ["equipo", "planning", "festivos", "ausencias", "resumen"];
 
@@ -37,6 +38,8 @@ const plantillasIniciales = (lista) =>
 
 function App() {
   const [tabActiva, setTabActiva] = useState("equipo");
+  const [personalizacion, setPersonalizacion] = usePersonalizacion();
+  const [verPersonalizar, setVerPersonalizar] = useState(false);
   const [empleados, setEmpleados] = usePersistentList(CLAVES.empleados);
   const [turnos, setTurnos] = usePersistentList(CLAVES.turnos);
   const [ausencias, setAusencias] = usePersistentList(CLAVES.ausencias, migrarAusencias);
@@ -57,7 +60,7 @@ function App() {
   }
 
   function exportarDatosJSON() {
-    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas };
+    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas, personalizacion };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8;",
     });
@@ -111,6 +114,9 @@ function App() {
       if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
       if (esLista(data.festivos)) setFestivos(data.festivos);
       if (esLista(data.plantillas)) setPlantillas(data.plantillas);
+      if (data.personalizacion && typeof data.personalizacion === "object") {
+        setPersonalizacion((v) => ({ ...v, ...data.personalizacion }));
+      }
 
       alert("Datos importados correctamente.");
     };
@@ -121,8 +127,10 @@ function App() {
   return (
     <div>
       <header className="app-header">
-        <img src={logo} alt="ALS Sport" className="app-logo" />
-        <h1 className="app-header-title">Gestión de Horarios</h1>
+        {personalizacion.logo && <img src={personalizacion.logo} alt="" className="app-logo" />}
+        <h1 className={"app-header-title" + (personalizacion.logo ? " app-header-title--con-logo" : "")}>
+          {personalizacion.nombre || "Gestión de Horarios"}
+        </h1>
 
         <nav className="app-nav">
           {TABS.map((tab) => (
@@ -138,6 +146,9 @@ function App() {
       </header>
 
       <div className="app-toolbar">
+        <button className="btn btn-sm" onClick={() => setVerPersonalizar(true)}>
+          ⚙ Personalizar
+        </button>
         <button className="btn btn-sm" onClick={exportarDatosJSON}>
           ⬇ Exportar copia (JSON)
         </button>
@@ -152,6 +163,14 @@ function App() {
           />
         </label>
       </div>
+
+      {verPersonalizar && (
+        <Personalizacion
+          valor={personalizacion}
+          setValor={setPersonalizacion}
+          onCerrar={() => setVerPersonalizar(false)}
+        />
+      )}
 
       <main className="app-main">
         {tabActiva === "equipo" && (

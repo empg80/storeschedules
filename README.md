@@ -9,11 +9,13 @@ Live demo: https://storeschedules.netlify.app/
 
 ## Features
 
-- Employee management (name, role, weekly base hours — half hours allowed, e.g. 17.5)
+- Employee management (name, role, weekly base hours — half hours allowed, e.g. 17.5 — and working days per week)
 - Daily timeline and weekly view of shifts per employee
+- Shift templates (one-click shifts, including split shifts) editable in the Team tab
+- Copy last week's shifts into the current week (skips holidays, absences and overlaps; can be undone)
 - Copy a shift and paste it on another day or employee
 - Overlap, holiday and absence checks when adding shifts
-- Hours summary per day, week and month (vacation days count as base / 5)
+- Hours summary per day, week and month (a vacation day counts as weekly base / working days)
 - Notes per day and per employee, and global notes per day
 - Store holidays (with CSV import/export)
 - Vacation and absence tracking with colored days

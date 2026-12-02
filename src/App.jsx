@@ -7,6 +7,8 @@ import AusenciasTab from "./AusenciasTab";
 import ResumenTab from "./ResumenTab";
 import { usePersistentList } from "./utils/storage";
 import { migrarAusencias } from "./utils/ausenciasColor";
+import { PLANTILLAS_POR_DEFECTO } from "./utils/turnos";
+import logo from "./assets/logo-als.png";
 
 const TABS = ["equipo", "planning", "festivos", "ausencias", "resumen"];
 
@@ -26,7 +28,12 @@ const CLAVES = {
   notas: "notas",
   notasDiaGlobal: "notasDiaGlobal",
   festivos: "festivosEmpresa",
+  plantillas: "plantillasTurno",
 };
+
+// Si aún no hay plantillas guardadas, se usan las de por defecto
+const plantillasIniciales = (lista) =>
+  localStorage.getItem(CLAVES.plantillas) === null ? PLANTILLAS_POR_DEFECTO : lista;
 
 function App() {
   const [tabActiva, setTabActiva] = useState("equipo");
@@ -36,6 +43,7 @@ function App() {
   const [notas, setNotas] = usePersistentList(CLAVES.notas);
   const [notasDiaGlobal, setNotasDiaGlobal] = usePersistentList(CLAVES.notasDiaGlobal);
   const [festivos, setFestivos] = usePersistentList(CLAVES.festivos);
+  const [plantillas, setPlantillas] = usePersistentList(CLAVES.plantillas, plantillasIniciales);
 
   // Fecha compartida por Planning y Festivos
   const [planningFecha, setPlanningFecha] = useState(() => new Date());
@@ -49,7 +57,7 @@ function App() {
   }
 
   function exportarDatosJSON() {
-    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos };
+    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8;",
     });
@@ -102,6 +110,7 @@ function App() {
       if (esLista(data.notas)) setNotas(data.notas);
       if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
       if (esLista(data.festivos)) setFestivos(data.festivos);
+      if (esLista(data.plantillas)) setPlantillas(data.plantillas);
 
       alert("Datos importados correctamente.");
     };
@@ -112,6 +121,7 @@ function App() {
   return (
     <div>
       <header className="app-header">
+        <img src={logo} alt="ALS Sport" className="app-logo" />
         <h1 className="app-header-title">Gestión de Horarios</h1>
 
         <nav className="app-nav">
@@ -127,28 +137,13 @@ function App() {
         </nav>
       </header>
 
-      <div
-        style={{
-          marginBottom: 10,
-          marginTop: 5,
-          marginRight: 10,
-          display: "flex",
-          gap: 8,
-          justifyContent: "flex-end",
-        }}
-      >
-        <button onClick={exportarDatosJSON}>Exportar todos los datos (JSON)</button>
+      <div className="app-toolbar">
+        <button className="btn btn-sm" onClick={exportarDatosJSON}>
+          ⬇ Exportar copia (JSON)
+        </button>
 
-        <label
-          style={{
-            padding: "6px 12px",
-            background: "#2196F3",
-            color: "white",
-            borderRadius: 4,
-            cursor: "pointer",
-          }}
-        >
-          Importar datos (JSON)
+        <label className="btn btn-sm">
+          ⬆ Importar copia (JSON)
           <input
             type="file"
             accept="application/json"
@@ -166,6 +161,8 @@ function App() {
             turnos={turnos}
             ausencias={ausencias}
             onBorrarEmpleado={borrarEmpleado}
+            plantillas={plantillas}
+            setPlantillas={setPlantillas}
           />
         )}
 
@@ -183,6 +180,7 @@ function App() {
             setFestivos={setFestivos}
             planningFecha={planningFecha}
             setPlanningFecha={setPlanningFecha}
+            plantillas={plantillas}
           />
         )}
 

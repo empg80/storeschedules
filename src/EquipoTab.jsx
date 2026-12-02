@@ -1,18 +1,28 @@
 import { useState } from "react";
-import { formatoHoras, parseHoras } from "./utils/horas";
+import PlantillasTurno from "./PlantillasTurno";
+import { diasSemanaEmpleado, formatoHoras, parseHoras } from "./utils/horas";
 
-function EquipoTab({ empleados, setEmpleados, turnos = [], ausencias = [], onBorrarEmpleado }) {
+function EquipoTab({
+  empleados,
+  setEmpleados,
+  turnos = [],
+  ausencias = [],
+  onBorrarEmpleado,
+  plantillas,
+  setPlantillas,
+}) {
   const [editId, setEditId] = useState(null);
-
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
   const [baseHoraria, setBaseHoraria] = useState("");
+  const [diasSemana, setDiasSemana] = useState("5");
 
   function resetForm() {
     setEditId(null);
     setNombre("");
     setCargo("");
     setBaseHoraria("");
+    setDiasSemana("5");
   }
 
   function handleSubmit(e) {
@@ -26,29 +36,13 @@ function EquipoTab({ empleados, setEmpleados, turnos = [], ausencias = [], onBor
       alert("Base horaria no válida. Escribe las horas a la semana, por ejemplo 40 o 17,5.");
       return;
     }
+    const datos = { nombre: nombreTrim, cargo, baseHoraria: baseNum, diasSemana: Number(diasSemana) };
 
     if (editId) {
-      // Editar
-      setEmpleados((prev) =>
-        prev.map((emp) =>
-          emp.id === editId
-            ? { ...emp, nombre: nombreTrim, cargo, baseHoraria: baseNum }
-            : emp
-        )
-      );
+      setEmpleados((prev) => prev.map((emp) => (emp.id === editId ? { ...emp, ...datos } : emp)));
     } else {
-      // Crear
-      setEmpleados((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          nombre: nombreTrim,
-          cargo,
-          baseHoraria: baseNum,
-        },
-      ]);
+      setEmpleados((prev) => [...prev, { id: crypto.randomUUID(), ...datos }]);
     }
-
     resetForm();
   }
 
@@ -57,6 +51,7 @@ function EquipoTab({ empleados, setEmpleados, turnos = [], ausencias = [], onBor
     setNombre(emp.nombre);
     setCargo(emp.cargo || "");
     setBaseHoraria(emp.baseHoraria != null ? formatoHoras(emp.baseHoraria) : "");
+    setDiasSemana(String(diasSemanaEmpleado(emp)));
   }
 
   function handleDelete(id) {
@@ -69,228 +64,102 @@ function EquipoTab({ empleados, setEmpleados, turnos = [], ausencias = [], onBor
     if (editId === id) resetForm();
   }
 
+  const baseNum = parseHoras(baseHoraria);
+  const horasPorDia = baseNum ? formatoHoras(Math.round((baseNum / Number(diasSemana)) * 100) / 100) : null;
+
   return (
     <section className="app-tab">
-      
       <h2>Equipo</h2>
 
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          marginBottom: 20,
-          padding: 15,
-          background: "#fafafa",
-          borderRadius: 4,
-          border: "1px solid #ddd",
-        }}
-      >
-        <label
-          style={{ display: "block", margin: "10px 0 5px", fontWeight: 500 }}
-        >
-          Nombre
-          <input
-            type="text"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            required
-            style={{
-              width: "100%",
-              padding: 8,
-              marginTop: 4,
-              border: "1px solid #ddd",
-              borderRadius: 3,
-            }}
-          />
-        </label>
-
-        <label
-          style={{ display: "block", margin: "10px 0 5px", fontWeight: 500 }}
-        >
-          Cargo
-          <input
-            type="text"
-            value={cargo}
-            onChange={(e) => setCargo(e.target.value)}
-            style={{
-              width: "100%",
-              padding: 8,
-              marginTop: 4,
-              border: "1px solid #ddd",
-              borderRadius: 3,
-            }}
-          />
-        </label>
-
-        <label
-          style={{ display: "block", margin: "10px 0 5px", fontWeight: 500 }}
-        >
-          Base horaria (h/semana)
-          <input
-            type="text"
-            inputMode="decimal"
-            placeholder="Ej.: 40 o 17,5"
-            value={baseHoraria}
-            onChange={(e) => setBaseHoraria(e.target.value)}
-            style={{
-              width: "100%",
-              padding: 8,
-              marginTop: 4,
-              border: "1px solid #ddd",
-              borderRadius: 3,
-            }}
-          />
-        </label>
-
-        <div style={{ marginTop: 10 }}>
-          <button
-            type="submit"
-            style={{
-              padding: "8px 15px",
-              background: "#1976d2",
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              borderRadius: 3,
-              fontSize: 13,
-              marginRight: 6,
-            }}
-          >
+      <form onSubmit={handleSubmit} className="panel">
+        <div className="panel-title">{editId ? "Editar empleado" : "Nuevo empleado"}</div>
+        <div className="form-grid">
+          <label className="field field--wide">
+            Nombre
+            <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
+          </label>
+          <label className="field">
+            Cargo
+            <input type="text" value={cargo} onChange={(e) => setCargo(e.target.value)} />
+          </label>
+          <label className="field">
+            Base horaria (h/semana)
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Ej.: 40 o 17,5"
+              value={baseHoraria}
+              onChange={(e) => setBaseHoraria(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Días que trabaja a la semana
+            <select value={diasSemana} onChange={(e) => setDiasSemana(e.target.value)}>
+              {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {horasPorDia && (
+          <p className="muted" style={{ margin: "8px 0 0" }}>
+            Un día de vacaciones contará {horasPorDia} h.
+          </p>
+        )}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button type="submit" className="btn btn-primary">
             {editId ? "Guardar cambios" : "Guardar empleado"}
           </button>
-          <button
-            type="button"
-            onClick={resetForm}
-            style={{
-              padding: "8px 15px",
-              background: "#777",
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              borderRadius: 3,
-              fontSize: 13,
-            }}
-          >
-            Limpiar
+          <button type="button" className="btn" onClick={resetForm}>
+            {editId ? "Cancelar" : "Limpiar"}
           </button>
         </div>
       </form>
 
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-        }}
-      >
-        <thead>
-          <tr>
-            <th
-              style={{
-                background: "#f0f0f0",
-                padding: 8,
-                border: "1px solid #ddd",
-                textAlign: "left",
-                fontSize: 12,
-              }}
-            >
-              Nombre
-            </th>
-            <th
-              style={{
-                background: "#f0f0f0",
-                padding: 8,
-                border: "1px solid #ddd",
-                textAlign: "left",
-                fontSize: 12,
-              }}
-            >
-              Cargo
-            </th>
-            <th
-              style={{
-                background: "#f0f0f0",
-                padding: 8,
-                border: "1px solid #ddd",
-                textAlign: "left",
-                fontSize: 12,
-              }}
-            >
-              Base
-            </th>
-            <th
-              style={{
-                background: "#f0f0f0",
-                padding: 8,
-                border: "1px solid #ddd",
-                textAlign: "left",
-                fontSize: 12,
-              }}
-            >
-              Acciones
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {empleados.length === 0 && (
+      <div className="table-wrapper">
+        <table className="table">
+          <thead>
             <tr>
-              <td
-                colSpan={4}
-                style={{
-                  padding: 8,
-                  border: "1px solid #ddd",
-                  fontSize: 13,
-                  color: "#666",
-                }}
-              >
-                No hay empleados todavía.
-              </td>
+              <th>Nombre</th>
+              <th>Cargo</th>
+              <th>Base</th>
+              <th>Días/semana</th>
+              <th style={{ textAlign: "right" }}>Acciones</th>
             </tr>
-          )}
-          {empleados.map((emp) => (
-            <tr key={emp.id}>
-              <td style={{ padding: 8, border: "1px solid #ddd" }}>
-                {emp.nombre}
-              </td>
-              <td style={{ padding: 8, border: "1px solid #ddd" }}>
-                {emp.cargo || ""}
-              </td>
-              <td style={{ padding: 8, border: "1px solid #ddd" }}>
-                {emp.baseHoraria != null ? `${formatoHoras(emp.baseHoraria)} h` : ""}
-              </td>
-              <td style={{ padding: 8, border: "1px solid #ddd" }}>
-                <button
-                  onClick={() => handleEdit(emp)}
-                  style={{
-                    padding: "4px 8px",
-                    marginRight: 4,
-                    fontSize: 11,
-                    borderRadius: 3,
-                    border: "none",
-                    cursor: "pointer",
-                    background: "#1976d2",
-                    color: "#fff",
-                  }}
-                >
-                  Editar
-                </button>
-                <button
-                  onClick={() => handleDelete(emp.id)}
-                  style={{
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    borderRadius: 3,
-                    border: "none",
-                    cursor: "pointer",
-                    background: "#e91e63",
-                    color: "#fff",
-                  }}
-                >
-                  Borrar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {empleados.length === 0 && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  No hay empleados todavía.
+                </td>
+              </tr>
+            )}
+            {empleados.map((emp) => (
+              <tr key={emp.id} className={editId === emp.id ? "row-selected" : ""}>
+                <td>
+                  <b>{emp.nombre}</b>
+                </td>
+                <td>{emp.cargo || ""}</td>
+                <td>{emp.baseHoraria != null ? `${formatoHoras(emp.baseHoraria)} h` : ""}</td>
+                <td>{diasSemanaEmpleado(emp)}</td>
+                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <button className="btn btn-sm" onClick={() => handleEdit(emp)}>
+                    Editar
+                  </button>{" "}
+                  <button className="btn btn-sm btn-danger" onClick={() => handleDelete(emp.id)}>
+                    Borrar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {plantillas && setPlantillas && <PlantillasTurno plantillas={plantillas} setPlantillas={setPlantillas} />}
     </section>
   );
 }

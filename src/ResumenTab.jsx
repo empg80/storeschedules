@@ -117,15 +117,8 @@ const semanas = construirDiasMes();
         <button
           type="button"
           onClick={() => window.print()}
-          style={{
-            padding: "8px 15px",
-            background: "#1976d2",
-            color: "#fff",
-            border: "none",
-            borderRadius: 3,
-            cursor: "pointer",
-            marginLeft: "auto",
-          }}
+          className="btn btn-primary"
+          style={{ marginLeft: "auto" }}
         >
           Imprimir / PDF
         </button>

@@ -1,7 +1,7 @@
 import { enRango } from "./fechas";
 
-// Días laborables que se usan para repartir la base semanal en horas/día
-// (p. ej. un día de vacaciones de alguien con 40 h/semana cuenta 8 h).
+// Días laborables por defecto para repartir la base semanal en horas/día
+// (p. ej. un día de vacaciones de alguien con 40 h/semana y 5 días cuenta 8 h).
 export const DIAS_LABORABLES_SEMANA = 5;
 
 export function horaToMinutos(h) {
@@ -26,9 +26,16 @@ export function formatoHoras(n) {
   return Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 }
 
+/** Días que trabaja a la semana (1–7). Por defecto 5. */
+export function diasSemanaEmpleado(emp) {
+  const d = Number(emp.diasSemana);
+  return Number.isInteger(d) && d >= 1 && d <= 7 ? d : DIAS_LABORABLES_SEMANA;
+}
+
+/** Horas que vale un día de vacaciones: base semanal / días que trabaja. */
 export function horasDiaEmpleado(emp) {
   const base = parseHoras(emp.baseHoraria);
-  return base ? base / DIAS_LABORABLES_SEMANA : 0;
+  return base ? base / diasSemanaEmpleado(emp) : 0;
 }
 
 /** Horas trabajadas + vacaciones de un empleado entre dos fechas ISO (incluidas). */

@@ -8,6 +8,7 @@ import {
 import { formatoFechaISO, getISOWeekNumber, lunesDeSemana } from "./utils/fechas";
 import { descargarCSV } from "./utils/csv";
 import { formatoHoras, horaToMinutos, horasEmpleadoEnRango, parseHoras } from "./utils/horas";
+import { MENSAJES_ERROR, copiarSemana, textoTramos, validarTurno } from "./utils/turnos";
 
 const HORA_INICIO = 6;
 const HORA_FIN = 23; // exclusiva
@@ -36,6 +37,7 @@ function PlanningTab({
   setFestivos,
   planningFecha,
   setPlanningFecha,
+  plantillas = [],
 }) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
   
@@ -47,6 +49,8 @@ function PlanningTab({
   const [verSemana, setVerSemana] = useState(false);
   // Turno copiado para pegar en otro día o colaborador: { inicio, fin, origen }
   const [portapapeles, setPortapapeles] = useState(null);
+  // Última copia de semana, para poder deshacerla: { ids, saltados }
+  const [ultimaCopia, setUltimaCopia] = useState(null);
   
   const semanaISO = getISOWeekNumber(planningFecha);
 
@@ -122,41 +126,77 @@ function handleAddNotaGlobalDia() {
     });
   }
 
-  /** Comprueba festivo, ausencia, horas y solapes. Devuelve true si se ha añadido. */
-  function crearTurno(empleadoId, fechaISO, ini, fn) {
-    if (horaToMinutos(fn) <= horaToMinutos(ini)) {
-      alert("La hora de fin debe ser posterior al inicio");
+  /**
+   * Añade uno o varios tramos (p. ej. jornada partida) a un empleado en una fecha.
+   * Comprueba festivo, ausencia, horas y solapes. Devuelve true si se han añadido.
+   */
+  function crearTurnos(empleadoId, fechaISO, tramos) {
+    const nuevos = tramos.map((t) => ({
+      id: crypto.randomUUID(),
+      empleadoId,
+      fecha: fechaISO,
+      inicio: t.inicio,
+      fin: t.fin,
+    }));
+    let acumulado = turnos;
+    for (const n of nuevos) {
+      const error = validarTurno(n, { turnos: acumulado, ausencias, festivos: festivosLista });
+      if (error) {
+        alert(MENSAJES_ERROR[error]);
+        return false;
+      }
+      acumulado = [...acumulado, n];
+    }
+    const yaTiene = turnos.some((t) => t.empleadoId === empleadoId && t.fecha === fechaISO);
+    if (yaTiene && !window.confirm("Este empleado ya tiene turno este día. ¿Quieres añadir otro de todas formas?")) {
       return false;
     }
-    if (festivosLista.includes(fechaISO)) {
-      alert("Este día es festivo. No se pueden añadir turnos.");
-      return false;
-    }
-    if (ausencias.some((a) => a.empleadoId === empleadoId && a.fecha === fechaISO)) {
-      alert("Este empleado tiene vacaciones/permiso/ausencia este día. No se pueden añadir turnos.");
-      return false;
-    }
-    const delDia = turnos.filter((t) => t.empleadoId === empleadoId && t.fecha === fechaISO);
-    const solapa = delDia.some(
-      (t) => horaToMinutos(ini) < horaToMinutos(t.fin) && horaToMinutos(fn) > horaToMinutos(t.inicio)
-    );
-    if (solapa) {
-      alert("Este turno se solapa con otro del mismo empleado ese día.");
-      return false;
-    }
-    if (delDia.length > 0 && !window.confirm("Este empleado ya tiene turno este día. ¿Quieres añadir otro de todas formas?")) {
-      return false;
-    }
-    setTurnos((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), empleadoId, fecha: fechaISO, inicio: ini, fin: fn },
-    ]);
+    setTurnos((prev) => [...prev, ...nuevos]);
     return true;
+  }
+
+  function aplicarPlantilla(plantilla) {
+    if (!empleadoIdSel) {
+      alert("Elige primero el empleado.");
+      return;
+    }
+    crearTurnos(empleadoIdSel, fechaISOActual, plantilla.tramos);
+  }
+
+  function copiarSemanaAnterior() {
+    const lunesAnterior = new Date(inicioSemana);
+    lunesAnterior.setDate(inicioSemana.getDate() - 7);
+    const desdeISO = formatoFechaISO(lunesAnterior);
+    const turnosOrigen = turnos.filter((t) => t.fecha >= desdeISO && t.fecha < inicioSemanaISO).length;
+    if (turnosOrigen === 0) {
+      alert("La semana anterior no tiene turnos que copiar.");
+      return;
+    }
+    const yaHay = turnos.filter((t) => t.fecha >= inicioSemanaISO && t.fecha <= finSemanaISO).length;
+    const aviso = yaHay
+      ? `Esta semana ya tiene ${yaHay} turnos. Se añadirán los ${turnosOrigen} de la semana anterior sin duplicar ni solapar.\n\n¿Continuar?`
+      : `Se copiarán los ${turnosOrigen} turnos de la semana anterior a esta semana. ¿Continuar?`;
+    if (!window.confirm(aviso)) return;
+
+    const { nuevos, saltados } = copiarSemana(
+      { turnos, ausencias, festivos: festivosLista, empleados },
+      desdeISO,
+      inicioSemanaISO
+    );
+    setTurnos((prev) => [...prev, ...nuevos]);
+    setUltimaCopia({ ids: nuevos.map((t) => t.id), copiados: nuevos.length, saltados });
+  }
+
+  function deshacerCopia() {
+    if (!ultimaCopia) return;
+    const ids = new Set(ultimaCopia.ids);
+    setTurnos((prev) => prev.filter((t) => !ids.has(t.id)));
+    setUltimaCopia(null);
   }
 
   function handleAddTurno() {
     if (!empleadoIdSel || !inicio || !fin) return;
-    if (crearTurno(empleadoIdSel, formatoFechaISO(planningFecha), inicio, fin)) {
+    if (crearTurnos(empleadoIdSel, fechaISOActual, [{ inicio, fin }])) {
       setInicio("");
       setFin("");
     }
@@ -172,7 +212,7 @@ function handleAddNotaGlobalDia() {
 
   function pegarTurno(empleadoId) {
     if (!portapapeles) return;
-    crearTurno(empleadoId, fechaISOActual, portapapeles.inicio, portapapeles.fin);
+    crearTurnos(empleadoId, fechaISOActual, [{ inicio: portapapeles.inicio, fin: portapapeles.fin }]);
   }
 
   function handleDeleteTurno(id) {
@@ -235,401 +275,240 @@ function exportarVistaSemanalACSV() {
     };
   });
 
- return (
-    <section className="app-tab">
-
-      <h2>Planning diario</h2>
-
-
-
-
-      {/* Cabecera fecha */}
-  <div 
-  style={{ 
-    display: "flex", 
-    alignItems: "center", 
-    justifyContent: "center", 
-    fontSize: 40, 
-    fontWeight: 500,
-    cursor: "pointer",
-    }}>
-
-      Semana {semanaISO}
-  </div>
-
-  <div
-  style={{
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 20,
-    marginBottom: 15,
-  }}
->
-  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-    <button
-      onClick={() => cambiarDia(-1)}
-      style={{
-        padding: "8px 12px",
-        background: "#1976d2",
-        color: "#fff",
-        border: "none",
-        borderRadius: 3,
-        cursor: "pointer",
-      }}
-    >
-      &lt;
-    </button>
-
-    <input
-      type="date"
-      value={formatoFechaISO(planningFecha)}  // "YYYY-MM-DD"
-      onChange={(e) => {
-        const [year, month, day] = e.target.value.split("-").map(Number);
-        setPlanningFecha(new Date(year, month - 1, day));
-      }}
-      style={{
-        padding: "6px 8px",
-        fontSize: 14,
-        borderRadius: 4,
-        border: "1px solid #ccc",
-        cursor: "pointer",
-      }}
-    />
-
-    <button
-      onClick={() => cambiarDia(1)}
-      style={{
-        padding: "8px 12px",
-        background: "#1976d2",
-        color: "#fff",
-        border: "none",
-        borderRadius: 3,
-        cursor: "pointer",
-      }}
-    >
-      &gt;
-    </button>
-
-    <button
-      onClick={() => setVerSemana(!verSemana)}
-      style={{
-        padding: "8px 12px",
-        background: verSemana ? "#388e3c" : "#1976d2",
-        color: "#fff",
-        border: "none",
-        borderRadius: 3,
-        cursor: "pointer",
-      }}
-    >
-      {verSemana ? "Vista día" : "Vista semana"}
-    </button>
-    
-  </div>
-</div>
-<div
-  style={{
-    marginTop: 10,
-    padding: 8,
-    border: "1px solid #ddd",
-    borderRadius: 4,
-    background: "#fafafa",
-    fontSize: 12,
-  }}
->
-  <div style={{ marginBottom: 6, fontWeight: "bold" }}>
-    Festivos Tienda
-  </div>
-
-  {/* Botón para marcar/desmarcar el día actual como festivo */}
-  <button
-    onClick={() => {
-      const hoyISO = formatoFechaISO(planningFecha);
-      if (festivosLista.includes(hoyISO)) {
-        // quitar
-        setFestivos((prev) => prev.filter((f) => f !== hoyISO));
-      } else {
-        // añadir
-        setFestivos((prev) => [...prev, hoyISO]);
-      }
-    }}
-    style={{
-      padding: "4px 8px",
-      marginRight: 8,
-    }}
-  >
-    {esFestivo ? "Quitar festivo en este día" : "Marcar este día como festivo"}
-  </button>
-
-  {/* Lista rápida de festivos */}
-  {festivosLista.length > 0 ? (
-  <div style={{ marginTop: 6 }}>
-    {festivosLista
-      .slice()
-      .sort()
-      .map((f) => (
-        <span key={f} /* ... */>
-          {f}
-          <button
-            onClick={() =>
-              setFestivos((prev) => prev.filter((x) => x !== f))
-            }
-          >
-            ×
-          </button>
-        </span>
-      ))}
-  </div>
-) : (
-  <div style={{ marginTop: 4, fontStyle: "italic" }}>
-    No hay festivos configurados.
-  </div>
-)}
-
-</div>
-
-
-{notaGlobalDelDia && (
-  <div className="nota-global-del-dia"
-    style={{
-      marginBottom: 8,
-      padding: "4px 6px",
-      borderRadius: 3,
-      background: "#ff0055",
-      border: "1px solid #000000",
-      fontSize: 13,
-    }}
-  >
-    Nota del día: {notaGlobalDelDia.texto}
-  </div>
-)}
-
-{verSemana && (
-   <div
-    style={{
-      marginBottom: 15,
-      padding: 10,
-      background: "#fafafa",
-      borderRadius: 4,
-      border: "1px solid #ddd",
-      overflowX: "auto",
-    }}
-  >
-     <button
-      onClick={exportarVistaSemanalACSV}
-      style={{
-        marginBottom: 10,
-        padding: "8px 16px",
-        backgroundColor: "#4CAF50",
-        color: "white",
-        border: "none",
-        borderRadius: 4,
-        cursor: "pointer",
-      }}
-    >
-      Exportar semana (CSV)
-    </button>
-    
-    <table
-      className="table-basic"
-      style={{ width: "100%", borderCollapse: "collapse", fontSize: 12,textAlign: "center" }}
-    >
-      <thead>
-        <tr>
-          <th>Empleado</th>
-{diasSemana.map((d, idx) => {
-  const fechaISO = formatoFechaISO(d);
-  const esFestivoSemana = festivosLista.includes(fechaISO);
+  const motivosSaltados = ultimaCopia
+    ? Object.entries(
+        ultimaCopia.saltados.reduce((acc, x) => ({ ...acc, [x.motivo]: (acc[x.motivo] || 0) + 1 }), {})
+      )
+        .map(([m, n]) => `${n} por ${{ FESTIVO: "festivo", AUSENCIA: "ausencia", SOLAPE: "solape", HORAS: "horario" }[m]}`)
+        .join(", ")
+    : "";
+  const empleadoSel = empleados.find((e) => e.id === empleadoIdSel);
 
   return (
-    <th
-      key={idx}
-      style={{
-        backgroundColor: esFestivoSemana ? "#ffe5e5" : undefined,
-      }}
-    >
-      {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][idx]}
-      <br />
-      {d.toLocaleDateString("es-ES")}
-    </th>
-  );
-})}
-
-        </tr>
-      </thead>
-      <tbody>
-  {empleados.map((emp) => (
-    <tr key={emp.id}>
-      <td>{emp.nombre}</td>
-      {diasSemana.map((d, idx) => {
-        const fechaISO = formatoFechaISO(d);
-        const esFestivoSemana = festivosLista.includes(fechaISO);
-
-        const turnosDia = turnos.filter(
-          (t) => t.empleadoId === emp.id && t.fecha === fechaISO
-        );
-        const ausenciasDia = ausencias.filter(
-          (a) => a.empleadoId === emp.id && a.fecha === fechaISO
-        );
-
-        const etiquetaAus = ausenciasDia.map((a) => letraAusencia(a.tipo)).join(" ");
-
-        return (
-          <td
-            key={idx}
-            style={{
-              backgroundColor: esFestivoSemana ? "#ffe5e5" : undefined,
+    <section className="app-tab">
+      <div className="planning-head">
+        <div>
+          <h2 style={{ margin: 0 }}>Planning</h2>
+          <div className="muted">
+            Semana {semanaISO} · {formatoFechaHumana(planningFecha)}
+          </div>
+        </div>
+        <div className="row">
+          <button className="btn btn-icon" onClick={() => cambiarDia(-1)} title="Día anterior">
+            ‹
+          </button>
+          <input
+            type="date"
+            value={fechaISOActual}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              const [year, month, day] = e.target.value.split("-").map(Number);
+              setPlanningFecha(new Date(year, month - 1, day));
             }}
-          >
-            {turnosDia.length > 0 &&
-              turnosDia.map((t) => (
-                <div key={t.id}>
-                  {t.inicio} - {t.fin}
-                </div>
-              ))}
-
-            {etiquetaAus && (
-              <div style={{ marginTop: 2, fontSize: 10 }}>{etiquetaAus}</div>
-            )}
-          </td>
-        );
-      })}
-    </tr>
-  ))}
-</tbody>
-
-    </table>
-  </div>
- 
-)}
-
-
-  <div style={{ marginBottom: 10 }}>
-  <input
-    type="text"
-    placeholder="Nota global del día (p.ej. Visita del área manager)"
-    value={notaGlobalTexto}
-    onChange={(e) => setNotaGlobalTexto(e.target.value)}
-    style={{ width: "70%", padding: 6, marginRight: 8 }}
-  />
-  <button
-    type="button"
-    onClick={handleAddNotaGlobalDia}
-    style={{
-      padding: "6px 10px",
-      background: "#455a64",
-      color: "#fff",
-      border: "none",
-      borderRadius: 3,
-      cursor: "pointer",
-    }}
-  >
-    Guardar nota día
-  </button>
-</div>
- 
-      {/* Formulario turno */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 10,
-          marginBottom: 15,
-          alignItems: "flex-end",
-          background: "#fafafa",
-          padding: 10,
-          borderRadius: 4,
-        }}
-      >
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Empleado
-          <select
-            value={empleadoIdSel}
-            onChange={(e) => setEmpleadoIdSel(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
-          >
-            <option value="">Selecciona...</option>
-            {empleados.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Inicio
-          <input
-            type="time"
-            value={inicio}
-            onChange={(e) => setInicio(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
           />
-        </label>
-
-        <label style={{ display: "flex", flexDirection: "column" }}>
-          Fin
-          <input
-            type="time"
-            value={fin}
-            onChange={(e) => setFin(e.target.value)}
-            style={{ marginTop: 4, padding: 6 }}
-          />
-        </label>
-
-        <button
-          onClick={handleAddTurno}
-          disabled={esFestivo}
-          style={{
-            padding: "8px 15px",
-            background: "#1976d2",
-            color: "#fff",
-            border: "none",
-            borderRadius: 3,
-            cursor: "pointer",
-          }}
-        >
-          Añadir turno
-        </button>
-        
-        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-  <input
-    type="text"
-    placeholder="Anotación para este día"
-    value={notaTexto}
-    onChange={(e) => setNotaTexto(e.target.value)}
-    style={{ flex: 1, padding: 6 }}
-  />
-  <button
-    type="button"
-    onClick={handleAddNotaDia}
-    style={{
-      padding: "6px 10px",
-      background: "#607d8b",
-      color: "#fff",
-      border: "none",
-      borderRadius: 3,
-      cursor: "pointer",
-    }}
-  >
-    Guardar nota
-  </button>
-</div>
+          <button className="btn btn-icon" onClick={() => cambiarDia(1)} title="Día siguiente">
+            ›
+          </button>
+          <button className="btn" onClick={() => setPlanningFecha(new Date())}>
+            Hoy
+          </button>
+          <button className={"btn" + (verSemana ? " btn-dark" : "")} onClick={() => setVerSemana(!verSemana)}>
+            {verSemana ? "Ocultar semana" : "Vista semana"}
+          </button>
+          <button className="btn" onClick={copiarSemanaAnterior} title="Copia los turnos de la semana anterior a esta">
+            ⧉ Copiar semana anterior
+          </button>
+          <button
+            className="btn"
+            onClick={() =>
+              setFestivos((prev) =>
+                prev.includes(fechaISOActual) ? prev.filter((f) => f !== fechaISOActual) : [...prev, fechaISOActual]
+              )
+            }
+          >
+            {esFestivo ? "Quitar festivo" : "Marcar festivo"}
+          </button>
+        </div>
       </div>
 
-      {esFestivo && (
-          <div style={{ fontSize: 24, color: "#d32f2f", marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            DÍA FESTIVO
+      {ultimaCopia && (
+        <div className="banner banner--info">
+          <span>
+            ✓ Copiados <b>{ultimaCopia.copiados}</b> turnos de la semana anterior
+            {ultimaCopia.saltados.length > 0 && ` · no copiados ${ultimaCopia.saltados.length} (${motivosSaltados})`}.
+          </span>
+          <span className="row" style={{ marginLeft: "auto" }}>
+            <button className="btn btn-sm" onClick={deshacerCopia}>
+              Deshacer
+            </button>
+            <button className="btn btn-sm" onClick={() => setUltimaCopia(null)}>
+              Cerrar
+            </button>
+          </span>
+        </div>
+      )}
+
+      {esFestivo && <div className="banner banner--festivo">🎉 Día festivo: no se pueden añadir turnos.</div>}
+
+      {notaGlobalDelDia && <div className="banner banner--nota">📌 Nota del día: {notaGlobalDelDia.texto}</div>}
+
+      {verSemana && (
+        <div className="panel">
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+            <div className="panel-title" style={{ margin: 0 }}>
+              Semana {semanaISO}
+            </div>
+            <button className="btn btn-sm" onClick={exportarVistaSemanalACSV}>
+              ⬇ Exportar semana (CSV)
+            </button>
+          </div>
+          <div className="table-wrapper">
+            <table className="table table--semana">
+              <thead>
+                <tr>
+                  <th>Empleado</th>
+                  {diasSemana.map((d, idx) => {
+                    const iso = formatoFechaISO(d);
+                    return (
+                      <th
+                        key={idx}
+                        className={
+                          (festivosLista.includes(iso) ? "is-festivo " : "") + (iso === fechaISOActual ? "is-hoy" : "")
+                        }
+                        onClick={() => setPlanningFecha(new Date(d))}
+                        style={{ cursor: "pointer" }}
+                        title="Ir a este día"
+                      >
+                        {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][idx]}
+                        <br />
+                        <span className="muted">{d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" })}</span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {empleados.map((emp) => (
+                  <tr key={emp.id}>
+                    <td>
+                      <b>{emp.nombre}</b>
+                    </td>
+                    {diasSemana.map((d, idx) => {
+                      const iso = formatoFechaISO(d);
+                      const turnosDia = turnos.filter((t) => t.empleadoId === emp.id && t.fecha === iso);
+                      const ausenciasDia = ausencias.filter((a) => a.empleadoId === emp.id && a.fecha === iso);
+                      return (
+                        <td
+                          key={idx}
+                          className={
+                            (festivosLista.includes(iso) ? "is-festivo " : "") + (iso === fechaISOActual ? "is-hoy" : "")
+                          }
+                        >
+                          {turnosDia.map((t) => (
+                            <div key={t.id} className="turno-mini">
+                              {t.inicio}–{t.fin}
+                            </div>
+                          ))}
+                          {ausenciasDia.map((a) => (
+                            <span
+                              key={a.id}
+                              className="aus-mini"
+                              style={{ background: colorChipAusencia(a.tipo) }}
+                              title={etiquetaAusencia(a.tipo)}
+                            >
+                              {letraAusencia(a.tipo)}
+                            </span>
+                          ))}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="panel-title">Añadir turno</div>
+        <div className="form-row">
+          <label className="field">
+            Empleado
+            <select value={empleadoIdSel} onChange={(e) => setEmpleadoIdSel(e.target.value)}>
+              <option value="">Selecciona…</option>
+              {empleados.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Inicio
+            <input type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+          </label>
+          <label className="field">
+            Fin
+            <input type="time" value={fin} onChange={(e) => setFin(e.target.value)} />
+          </label>
+          <button className="btn btn-primary" onClick={handleAddTurno} disabled={esFestivo || !empleadoIdSel || !inicio || !fin}>
+            Añadir turno
+          </button>
+        </div>
+
+        {plantillas.length > 0 && (
+          <div className="plantillas-row">
+            <span className="muted">Plantillas{empleadoSel ? ` para ${empleadoSel.nombre}` : " (elige empleado)"}:</span>
+            {plantillas.map((p) => (
+              <button
+                key={p.id}
+                className="chip chip--btn"
+                onClick={() => aplicarPlantilla(p)}
+                disabled={esFestivo || !empleadoIdSel}
+                title={`Añadir ${textoTramos(p)}`}
+              >
+                <b>{p.nombre}</b>&nbsp;{textoTramos(p)}
+              </button>
+            ))}
           </div>
         )}
+      </div>
+
+      <div className="notes-grid">
+        <div className="row">
+          <input
+            type="text"
+            placeholder={empleadoSel ? `Anotación para ${empleadoSel.nombre} este día` : "Anotación de empleado (elige empleado arriba)"}
+            value={notaTexto}
+            onChange={(e) => setNotaTexto(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <button type="button" className="btn" onClick={handleAddNotaDia} disabled={!empleadoIdSel}>
+            Guardar nota
+          </button>
+        </div>
+        <div className="row">
+          <input
+            type="text"
+            placeholder="Nota global del día (p. ej. visita del área manager)"
+            value={notaGlobalTexto}
+            onChange={(e) => setNotaGlobalTexto(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <button type="button" className="btn" onClick={handleAddNotaGlobalDia}>
+            Guardar nota del día
+          </button>
+        </div>
+      </div>
 
       {portapapeles && (
         <div
           style={{
             margin: "8px 0",
             padding: "8px 12px",
-            background: "#e3f2fd",
-            border: "1px solid #90caf9",
+            background: "var(--pri-soft)",
+            border: "1px solid var(--pri-border)",
             borderRadius: 4,
             fontSize: 13,
             display: "flex",
@@ -648,6 +527,8 @@ function exportarVistaSemanalACSV() {
         </div>
       )}
 
+      <div className="timeline-scroll">
+      <div className="timeline">
       {/* Cabecera de horas */}
       <div
         style={{
@@ -728,9 +609,9 @@ function exportarVistaSemanalACSV() {
                           marginTop: 2,
                           padding: "1px 6px",
                           fontSize: 11,
-                          border: "1px solid #1976d2",
-                          background: "#e3f2fd",
-                          color: "#1976d2",
+                          border: "1px solid var(--pri)",
+                          background: "var(--pri-soft)",
+                          color: "var(--pri)",
                           borderRadius: 3,
                           cursor: "pointer",
                         }}
@@ -779,7 +660,7 @@ function exportarVistaSemanalACSV() {
                                     position: "absolute",
                                     top: 4,
                                     height: 24,
-                                    background: "#4caf50",
+                                    background: "var(--turno)",
                                     color: "#fff",
                                     fontSize: 11,
                                     padding: "2px 4px",
@@ -886,6 +767,8 @@ function exportarVistaSemanalACSV() {
     );
 })}
       </div>
+      </div>
+      </div>
       {/* Resumen de horas */}
       <div
         style={{
@@ -900,14 +783,14 @@ function exportarVistaSemanalACSV() {
             width: "100%",
             background: "#fff",
             borderRadius: 12,
-            boxShadow: "0 4px 10px rgba(0,0,0,0.18)",
-            border: "1px solid #1976d2",
+            boxShadow: "var(--sh)",
+            border: "1px solid var(--line)",
             overflow: "hidden",
           }}
         >
           <div
             style={{
-              background: "linear-gradient(135deg, #1e88e5, #42a5f5)",
+              background: "var(--ink)",
               color: "#fff",
               padding: "10px 16px",
               display: "flex",

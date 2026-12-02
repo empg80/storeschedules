@@ -1,15 +1,19 @@
 import { useState } from "react";
-import { colorFondoAusencia } from "./utils/ausenciasColor";
-import { formatoFechaISO } from "./utils/fechas";
+import {
+  colorChipAusencia,
+  colorFondoAusencia,
+  etiquetaAusencia,
+  letraAusencia,
+} from "./utils/ausenciasColor";
+import { formatoFechaISO, getISOWeekNumber, lunesDeSemana } from "./utils/fechas";
+import { descargarCSV } from "./utils/csv";
+import { formatoHoras, horaToMinutos, horasEmpleadoEnRango, parseHoras } from "./utils/horas";
 
 const HORA_INICIO = 6;
 const HORA_FIN = 23; // exclusiva
-const MINUTOS_TOTAL = (HORA_FIN - HORA_INICIO) * 60;
+const NUM_HORAS = HORA_FIN - HORA_INICIO;
+const MINUTOS_TOTAL = NUM_HORAS * 60;
 
-function horaToMinutos(h) {
-  const [hh, mm] = h.split(":").map(Number);
-  return hh * 60 + mm;
-}
 function formatoFechaHumana(d) {
   return d.toLocaleDateString("es-ES", {
     weekday: "short",
@@ -19,43 +23,33 @@ function formatoFechaHumana(d) {
   });
 }
 
-function duracionTurnoHoras(turno) {
-  const [hIni, mIni] = turno.inicio.split(":").map(Number);
-  const [hFin, mFin] = turno.fin.split(":").map(Number);
-  const inicio = hIni + mIni / 60;
-  const fin = hFin + mFin / 60;
-  return Math.max(0, fin - inicio);
-}
-
-function horasDiaEmpleado(emp) {
-  // por ejemplo: horas semanales / 5 días
-  if (!emp.horasSemanales) return 0;
-  return emp.horasSemanales / 5;
-}
-
-function getISOWeekNumber(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 4 - (d.getDay() || 7));
-  const yearStart = new Date(d.getFullYear(), 0, 1);
-  const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
-  return weekNo;
-}
-
-function PlanningTab({ empleados, turnos, setTurnos, ausencias, notas, setNotas, notasDiaGlobal, setNotasDiaGlobal, festivos, setFestivos}) {
+function PlanningTab({
+  empleados,
+  turnos,
+  setTurnos,
+  ausencias,
+  notas,
+  setNotas,
+  notasDiaGlobal,
+  setNotasDiaGlobal,
+  festivos,
+  setFestivos,
+  planningFecha,
+  setPlanningFecha,
+}) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
   
-  const [planningFecha, setPlanningFecha] = useState(new Date());
   const [empleadoIdSel, setEmpleadoIdSel] = useState("");
   const [inicio, setInicio] = useState("");
   const [fin, setFin] = useState("");
   const [notaTexto, setNotaTexto] = useState("");
   const [notaGlobalTexto, setNotaGlobalTexto] = useState("");
   const [verSemana, setVerSemana] = useState(false);
+  // Turno copiado para pegar en otro día o colaborador: { inicio, fin, origen }
+  const [portapapeles, setPortapapeles] = useState(null);
   
   const semanaISO = getISOWeekNumber(planningFecha);
 
- // 3) fechaActual, inicioSemana, finSemana (tal como ya tenías)
   const fechaISOActual = formatoFechaISO(planningFecha);
 
   const esFestivo = festivosLista.includes(fechaISOActual)
@@ -65,30 +59,18 @@ function PlanningTab({ empleados, turnos, setTurnos, ausencias, notas, setNotas,
   const notaGlobalDelDia = listaGlobalDelDia.find((n) => n.fecha === fechaISOActual) || null;
 
   const fechaActual = new Date(planningFecha);
-  
-  // inicio de semana (lunes)
-  const diaSemana = fechaActual.getDay(); // 0=Dom, 1=Lun...
-  const offsetLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
-  const inicioSemana = new Date(fechaActual);
-  inicioSemana.setDate(fechaActual.getDate() + offsetLunes);
-  inicioSemana.setHours(0, 0, 0, 0);
 
-  const finSemana = new Date(inicioSemana);
-  finSemana.setDate(inicioSemana.getDate() + 6);
-  finSemana.setHours(23, 59, 59, 999);
-
-  // dias visuales de la semana
-  const diasSemana = [];
-  for (let i = 0; i < 7; i++) {
+  // Semana (lunes a domingo) y mes, como cadenas "YYYY-MM-DD" para comparar sin líos de zona horaria
+  const inicioSemana = lunesDeSemana(fechaActual);
+  const diasSemana = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(inicioSemana);
     d.setDate(inicioSemana.getDate() + i);
-    diasSemana.push(d);
-  }
-
-  const inicioMes = new Date(fechaActual.getFullYear(), fechaActual.getMonth(), 1);
-  const finMes = new Date(fechaActual.getFullYear(), fechaActual.getMonth() + 1, 0);
-  finMes.setHours(23, 59, 59, 999);
-
+    return d;
+  });
+  const inicioSemanaISO = formatoFechaISO(diasSemana[0]);
+  const finSemanaISO = formatoFechaISO(diasSemana[6]);
+  const inicioMesISO = formatoFechaISO(new Date(fechaActual.getFullYear(), fechaActual.getMonth(), 1));
+  const finMesISO = formatoFechaISO(new Date(fechaActual.getFullYear(), fechaActual.getMonth() + 1, 0));
 
 function handleAddNotaDia() {
   if (!empleadoIdSel || !notaTexto.trim()) return;
@@ -140,49 +122,57 @@ function handleAddNotaGlobalDia() {
     });
   }
 
-  function handleAddTurno() {
-    if (!empleadoIdSel || !inicio || !fin) return;
-    if (horaToMinutos(fin) <= horaToMinutos(inicio)) {
+  /** Comprueba festivo, ausencia, horas y solapes. Devuelve true si se ha añadido. */
+  function crearTurno(empleadoId, fechaISO, ini, fn) {
+    if (horaToMinutos(fn) <= horaToMinutos(ini)) {
       alert("La hora de fin debe ser posterior al inicio");
-      return;
+      return false;
     }
-
-    const fechaISO = formatoFechaISO(planningFecha);
     if (festivosLista.includes(fechaISO)) {
       alert("Este día es festivo. No se pueden añadir turnos.");
-      return;
+      return false;
     }
-    const ausenciasDiaSel = ausencias.filter(
-      (a) => a.empleadoId === empleadoIdSel && a.fecha === fechaISO
-    );
-    if (ausenciasDiaSel.length > 0) {
-      alert("Este empleado tiene vacaciones/permiso/baja este día. No se pueden añadir turnos.");
-      return;
+    if (ausencias.some((a) => a.empleadoId === empleadoId && a.fecha === fechaISO)) {
+      alert("Este empleado tiene vacaciones/permiso/ausencia este día. No se pueden añadir turnos.");
+      return false;
     }
-    // 2) Comprobar si ya tiene turno ese día
-  const turnosDiaSel = turnos.filter(
-    (t) => t.empleadoId === empleadoIdSel && t.fecha === fechaISO
-  );
-  if (turnosDiaSel.length > 0) {
-    const confirmar = window.confirm(
-      "Este empleado ya tiene turno este día. ¿Quieres añadir otro de todas formas?"
+    const delDia = turnos.filter((t) => t.empleadoId === empleadoId && t.fecha === fechaISO);
+    const solapa = delDia.some(
+      (t) => horaToMinutos(ini) < horaToMinutos(t.fin) && horaToMinutos(fn) > horaToMinutos(t.inicio)
     );
-    if (!confirmar) return;
-  }
-
+    if (solapa) {
+      alert("Este turno se solapa con otro del mismo empleado ese día.");
+      return false;
+    }
+    if (delDia.length > 0 && !window.confirm("Este empleado ya tiene turno este día. ¿Quieres añadir otro de todas formas?")) {
+      return false;
+    }
     setTurnos((prev) => [
       ...prev,
-      {
-        id: crypto.randomUUID(),
-        empleadoId: empleadoIdSel,
-        fecha: fechaISO,
-        inicio,
-        fin,
-      },
+      { id: crypto.randomUUID(), empleadoId, fecha: fechaISO, inicio: ini, fin: fn },
     ]);
+    return true;
+  }
 
-    setInicio("");
-    setFin("");
+  function handleAddTurno() {
+    if (!empleadoIdSel || !inicio || !fin) return;
+    if (crearTurno(empleadoIdSel, formatoFechaISO(planningFecha), inicio, fin)) {
+      setInicio("");
+      setFin("");
+    }
+  }
+
+  function copiarTurno(t, emp) {
+    setPortapapeles({
+      inicio: t.inicio,
+      fin: t.fin,
+      origen: `${emp.nombre}, ${formatoFechaHumana(planningFecha)}`,
+    });
+  }
+
+  function pegarTurno(empleadoId) {
+    if (!portapapeles) return;
+    crearTurno(empleadoId, fechaISOActual, portapapeles.inicio, portapapeles.fin);
   }
 
   function handleDeleteTurno(id) {
@@ -221,109 +211,30 @@ function exportarVistaSemanalACSV() {
     filas.push(fila);
   });
 
-  // Convertir a CSV
-  const csv = filas
-    .map((fila) =>
-      fila
-        .map((campo) => {
-          const value = String(campo ?? "");
-          return /[",;\n]/.test(value)
-            ? `"${value.replace(/"/g, '""')}"`
-            : value;
-        })
-        .join(";")
-    )
-    .join("\n");
-
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `Planificacion_${formatoFechaISO(diasSemana[0])}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  descargarCSV(filas, `Planificacion_${formatoFechaISO(diasSemana[0])}.csv`);
 }
 
   // ---------------- Resumen de horas ----------------
 
   const resumenHoras = empleados.map((emp) => {
-  const turnosEmpleado = turnos.filter((t) => t.empleadoId === emp.id);
-  const ausenciasEmpleado = ausencias.filter((a) => a.empleadoId === emp.id);
+    const horasDia = horasEmpleadoEnRango(emp, turnos, ausencias, fechaISOActual, fechaISOActual);
+    const horasSemana = horasEmpleadoEnRango(emp, turnos, ausencias, inicioSemanaISO, finSemanaISO);
+    const horasMes = horasEmpleadoEnRango(emp, turnos, ausencias, inicioMesISO, finMesISO);
+    const baseSemanal = parseHoras(emp.baseHoraria) || 0;
+    const diferencia = horasSemana - baseSemanal;
 
-  const horasBaseDia = horasDiaEmpleado(emp);
-  
-  // Día
-  const horasTurnoDia = turnosEmpleado
-    .filter((t) => t.fecha === fechaISOActual)
-    .reduce((total, t) => total + duracionTurnoHoras(t), 0);
+    return {
+      empleadoId: emp.id,
+      empleadoNombre: emp.nombre,
+      horasDia,
+      horasSemana,
+      horasMes,
+      baseSemanal,
+      horasExtra: diferencia > 0 ? diferencia : 0,
+      diferencia,
+    };
+  });
 
-  const tieneVacacionesDia = ausenciasEmpleado.some(
-    (a) => a.fecha === fechaISOActual && a.tipo === "VACACIONES"
-  );
-
-  const horasVacacionesDia = tieneVacacionesDia ? horasBaseDia : 0;
-  const horasDia = horasTurnoDia + horasVacacionesDia;
-
-  // Semana
-  const horasSemana = turnosEmpleado
-    .filter((t) => {
-      const f = new Date(t.fecha);
-      return f >= inicioSemana && f <= finSemana;
-    })
-    .reduce((total, t) => total + duracionTurnoHoras(t), 0)
-    +
-    ausenciasEmpleado
-      .filter((a) => {
-        const f = new Date(a.fecha);
-        return (
-          f >= inicioSemana &&
-          f <= finSemana &&
-          a.tipo === "VACACIONES"
-        );
-      })
-      .reduce((total) => total + horasBaseDia, 0);
-
-    // Mes
-  const horasMes = turnosEmpleado
-    .filter((t) => {
-      const f = new Date(t.fecha);
-      return f >= inicioMes && f <= finMes;
-    })
-    .reduce((total, t) => total + duracionTurnoHoras(t), 0)
-    +
-    ausenciasEmpleado
-      .filter((a) => {
-        const f = new Date(a.fecha);
-        return (
-          f >= inicioMes &&
-          f <= finMes &&
-          a.tipo === "VACACIONES"
-        );
-      })
-      .reduce((total) => total + horasBaseDia, 0);
-  
-  const baseSemanal = emp.baseHoraria || 0;
-  const diferencia = horasSemana - baseSemanal;
-  const horasExtra = diferencia > 0 ? diferencia : 0;
-  
-  const notaGlobalDelDia =
-  notasDiaGlobal.find((n) => n.fecha === fechaISOActual) || null;
-
-  
-
-  return {
-    empleadoNombre: emp.nombre,
-    horasDia,
-    horasSemana,
-    horasMes,
-    baseSemanal,
-    horasExtra,
-    diferencia
-  };
-});  
-  
  return (
     <section className="app-tab">
 
@@ -434,7 +345,7 @@ function exportarVistaSemanalACSV() {
   <button
     onClick={() => {
       const hoyISO = formatoFechaISO(planningFecha);
-      if (festivos.includes(hoyISO)) {
+      if (festivosLista.includes(hoyISO)) {
         // quitar
         setFestivos((prev) => prev.filter((f) => f !== hoyISO));
       } else {
@@ -561,19 +472,7 @@ function exportarVistaSemanalACSV() {
           (a) => a.empleadoId === emp.id && a.fecha === fechaISO
         );
 
-        const etiquetaAus = ausenciasDia
-          .map((a) =>
-            a.tipo === "VACACIONES"
-              ? "V"
-              : a.tipo === "PERMISO"
-              ? "P"
-              : a.tipo === "BAJA_MEDICA"
-              ? "B"
-              : a.tipo === "AUSENCIA_INJUSTIFICADA"
-              ? "A"
-              : ""
-          )
-          .join(" ");
+        const etiquetaAus = ausenciasDia.map((a) => letraAusencia(a.tipo)).join(" ");
 
         return (
           <td
@@ -724,6 +623,31 @@ function exportarVistaSemanalACSV() {
           </div>
         )}
 
+      {portapapeles && (
+        <div
+          style={{
+            margin: "8px 0",
+            padding: "8px 12px",
+            background: "#e3f2fd",
+            border: "1px solid #90caf9",
+            borderRadius: 4,
+            fontSize: 13,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>
+            ⧉ Turno copiado: <b>{portapapeles.inicio}–{portapapeles.fin}</b> ({portapapeles.origen}).
+            Cambia de día si quieres y pulsa <b>Pegar</b> junto al colaborador.
+          </span>
+          <button onClick={() => setPortapapeles(null)} style={{ marginLeft: "auto" }}>
+            Terminar
+          </button>
+        </div>
+      )}
+
       {/* Cabecera de horas */}
       <div
         style={{
@@ -733,7 +657,7 @@ function exportarVistaSemanalACSV() {
         }}
       >
         <div style={{ display: "flex" }}>
-          {Array.from({ length: HORA_FIN - HORA_INICIO }).map((_, i) => {
+          {Array.from({ length: NUM_HORAS }).map((_, i) => {
             const h = HORA_INICIO + i;
             return (
               <div
@@ -794,6 +718,26 @@ function exportarVistaSemanalACSV() {
                     }}
                 >
                     {emp.nombre}
+                    {portapapeles && (
+                      <button
+                        onClick={() => pegarTurno(emp.id)}
+                        disabled={esFestivo}
+                        title={`Pegar ${portapapeles.inicio}–${portapapeles.fin} en este día`}
+                        style={{
+                          display: "block",
+                          marginTop: 2,
+                          padding: "1px 6px",
+                          fontSize: 11,
+                          border: "1px solid #1976d2",
+                          background: "#e3f2fd",
+                          color: "#1976d2",
+                          borderRadius: 3,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Pegar {portapapeles.inicio}–{portapapeles.fin}
+                      </button>
+                    )}
                 </div>
 
                 <div
@@ -807,7 +751,7 @@ function exportarVistaSemanalACSV() {
                     backgroundImage: tieneAusencia
                         ? "none"
                         : "linear-gradient(to right, #fafafa 1px, transparent 1px)",
-                    backgroundSize: "calc(100% / 14) 100%",
+                    backgroundSize: `calc(100% / ${NUM_HORAS}) 100%`,
                     borderLeft: "1px solid #ddd",
 }}
 >
@@ -853,6 +797,21 @@ function exportarVistaSemanalACSV() {
                                 <span>
                                     {t.inicio}–{t.fin}
                                 </span>
+                                <span style={{ display: "flex", alignItems: "center" }}>
+                                <button
+                                    onClick={() => copiarTurno(t, emp)}
+                                    title="Copiar turno para pegarlo en otro día o colaborador"
+                                    style={{
+                                    background: "transparent",
+                                    border: "none",
+                                    color: "#fff",
+                                    cursor: "pointer",
+                                    fontSize: 12,
+                                    padding: 0,
+                                    }}
+                                >
+                                    ⧉
+                                </button>
                                 <button
                                     onClick={() => handleDeleteTurno(t.id)}
                                     style={{
@@ -866,6 +825,7 @@ function exportarVistaSemanalACSV() {
                                 >
                                     ✕
                                 </button>
+                                </span>
                                 </div>
                             );
                             })}{/* Leyenda del tipo de ausencia, como en Resumen */}
@@ -879,27 +839,10 @@ function exportarVistaSemanalACSV() {
         padding: "2px 4px",
         borderRadius: 2,
         color: "#fff",
-        background:
-          tipoAusencia === "VACACIONES"
-            ? "#3f51b5"
-            : tipoAusencia === "PERMISO"
-            ? "#ff9800"
-            : tipoAusencia === "BAJA_MEDICA"
-            ? "#e91e63"
-            : tipoAusencia === "AUSENCIA_INJUSTIFICADA"
-            ? "#9c27b0"
-            : "#9e9e9e",
+        background: colorChipAusencia(tipoAusencia),
       }}
     >
-      {tipoAusencia === "VACACIONES"
-        ? "Vacaciones"
-        : tipoAusencia === "PERMISO"
-        ? "Permiso"
-        : tipoAusencia === "BAJA_MEDICA"
-        ? "Baja médica"
-        : tipoAusencia === "AUSENCIA_INJUSTIFICADA"
-        ? "Ausencia injustificada"
-        : tipoAusencia}
+      {etiquetaAusencia(tipoAusencia)}
     </div>
   )}
     </div>
@@ -1016,7 +959,7 @@ function exportarVistaSemanalACSV() {
                 </thead>
                 <tbody>
   {resumenHoras.map((row) => {
-    const diferencia = row.horasSemana - row.baseSemanal;
+    const diferencia = Math.round((row.horasSemana - row.baseSemanal) * 100) / 100;
 
     let colorSemana = "inherit";
     if (diferencia === 0) {
@@ -1026,23 +969,23 @@ function exportarVistaSemanalACSV() {
     }
 
     return (
-      <tr key={row.empleadoNombre}>
+      <tr key={row.empleadoId}>
         <td>{row.empleadoNombre}</td>
 
         <td style={{ textAlign: "right" }}>
-          {row.horasDia.toFixed(2)}
+          {formatoHoras(row.horasDia)}
         </td>
 
         <td style={{ textAlign: "right", color: colorSemana }}>
-          {row.horasSemana.toFixed(2)}
+          {formatoHoras(row.horasSemana)}
         </td>
 
         <td style={{ textAlign: "right" }}>
-          {row.horasMes.toFixed(2)}
+          {formatoHoras(row.horasMes)}
         </td>
 
         <td style={{ textAlign: "right" }}>
-          {row.baseSemanal.toFixed(2)}
+          {formatoHoras(row.baseSemanal)}
         </td>
 
         <td
@@ -1051,7 +994,7 @@ function exportarVistaSemanalACSV() {
             color: row.horasExtra > 0 ? "red" : "inherit",
           }}
         >
-          {row.horasExtra.toFixed(2)}
+          {formatoHoras(row.horasExtra)}
         </td>
       </tr>
     );

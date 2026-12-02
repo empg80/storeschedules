@@ -1,7 +1,7 @@
 # Store Schedules
 
-Store Schedules is a web application for managing a retail team's work schedules.  
-It allows you to manage employees, plan weekly shifts, and track vacations and absences in a simple, visual interface.
+Store Schedules is a web application for managing a retail team's work schedules.
+It lets you manage employees, plan shifts, and track vacations and absences in a simple, visual interface.
 
 ## Demo
 
@@ -9,22 +9,22 @@ Live demo: https://storeschedules.netlify.app/
 
 ## Features
 
-- Employee management (basic info, weekly base hours, role, contact details)
-- Weekly schedule planning by employee and day
-- Visual overview of shifts per day and per week
-- Notes per day and per employee
-- Global notes per day
+- Employee management (name, role, weekly base hours — half hours allowed, e.g. 17.5)
+- Daily timeline and weekly view of shifts per employee
+- Copy a shift and paste it on another day or employee
+- Overlap, holiday and absence checks when adding shifts
+- Hours summary per day, week and month (vacation days count as base / 5)
+- Notes per day and per employee, and global notes per day
+- Store holidays (with CSV import/export)
 - Vacation and absence tracking with colored days
 - Local data persistence using `localStorage`
-- Import and export data as JSON files
-- Deployed with automatic builds from GitHub on Netlify
+- Import and export all data as a JSON file
 
 ## Tech Stack
 
-- **Frontend:** React + Vite
-- **Language:** TypeScript / JavaScript (depending on file)
-- **Styling:** CSS
-- **Build & Dev:** Vite
+- **Frontend:** React 19 + Vite
+- **Language:** JavaScript (JSX)
+- **Tests:** Vitest
 - **Hosting:** Netlify (continuous deployment from GitHub)
 
 ## Getting Started
@@ -32,58 +32,50 @@ Live demo: https://storeschedules.netlify.app/
 ### Prerequisites
 
 - Node.js (LTS version recommended)
-- npm or yarn
+- npm
 
 ### Installation
 
 ```bash
-git clone https://github.com/<your-username>/gestor-horarios-react.git
-cd gestor-horarios-react
+git clone https://github.com/empg80/storeschedules.git
+cd storeschedules
 npm install
-Development
-bash
-npm run dev
-This starts the development server.
-Open the URL shown in the terminal (usually http://localhost:5173) in your browser.
+```
 
-Production Build
-bash
-npm run build
-The production-ready files are generated in the dist folder.
+### Development
 
-Preview Production Build
-bash
-npm run preview
-Deployment
-This project is deployed on Netlify with continuous deployment from GitHub.
+```bash
+npm run dev     # development server (usually http://localhost:5173)
+npm run lint    # ESLint
+npm test        # unit tests (hours and date calculations)
+```
 
-Netlify configuration:
+### Production build
 
-Build command: npm run build
+```bash
+npm run build   # output in dist/
+npm run preview # preview the production build
+```
 
-Publish directory: dist
+## Deployment
 
-Every push to the main branch triggers a new deployment.
+Deployed on Netlify with continuous deployment from GitHub:
 
-Data Management
-The app stores data in the browser using localStorage.
-You can:
+- Build command: `npm run build`
+- Publish directory: `dist`
 
-Export all application data to a JSON file
+Every push to the `main` branch triggers a new deployment.
 
-Import data from a previously exported JSON file
+## Data Management
 
-This makes it easy to move or back up your schedules.
+Data is stored in the browser (`localStorage`), so it stays on the device and is lost if the browser data is cleared.
+Use **Export all data (JSON)** regularly as a backup; **Import** replaces the current data after confirmation.
 
-Project Goals
-The main goal of this project is to provide a lightweight internal tool for small retail teams to:
+Absence types are Vacation, Leave (permiso), Justified absence and Unjustified absence.
+Medical reasons are intentionally not recorded (health data is a special category under GDPR);
+old "sick leave" entries are migrated automatically to "Justified absence".
 
-Organize weekly shifts
+## License
 
-Avoid scheduling conflicts
-
-Keep track of absences, vacations, and daily notes
-
-License
 This project is for personal and educational use.
 Feel free to fork it and adapt it for your own store or team.

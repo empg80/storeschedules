@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatoFechaISO } from "./utils/fechas";
+import { descargarCSV } from "./utils/csv";
 
 function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha }) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
@@ -22,30 +23,7 @@ function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha })
       return;
     }
 
-    const filas = [["fecha"], ...festivosLista.map((f) => [f])];
-
-    const csv = filas
-      .map((fila) =>
-        fila
-          .map((campo) => {
-            const value = String(campo ?? "");
-            return /[",;\n]/.test(value)
-              ? `"${value.replace(/"/g, '""')}"`
-              : value;
-          })
-          .join(";")
-      )
-      .join("\n");
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "festivos_empresa.csv";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    descargarCSV([["fecha"], ...festivosLista.slice().sort().map((f) => [f])], "festivos_empresa.csv");
   }
 
   // IMPORTAR DESDE CSV

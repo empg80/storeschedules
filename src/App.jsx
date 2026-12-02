@@ -5,7 +5,7 @@ import PlanningTab from "./PlanningTab";
 import FestivosTab from "./FestivosTab";
 import AusenciasTab from "./AusenciasTab";
 import ResumenTab from "./ResumenTab";
-import { usePersistentList } from "./utils/storage";
+import { usePersistentList, usePersistentObject } from "./utils/storage";
 import { migrarAusencias } from "./utils/ausenciasColor";
 import { PLANTILLAS_POR_DEFECTO } from "./utils/turnos";
 import Personalizacion from "./Personalizacion";
@@ -30,7 +30,11 @@ const CLAVES = {
   notasDiaGlobal: "notasDiaGlobal",
   festivos: "festivosEmpresa",
   plantillas: "plantillasTurno",
+  ajustesTienda: "ajustesTienda",
 };
+
+// Horario de la tienda y cobertura mínima (personas a la vez)
+const AJUSTES_TIENDA_DEFECTO = { apertura: "10:00", cierre: "21:00", minimo: 2, coberturaActiva: false };
 
 // Si aún no hay plantillas guardadas, se usan las de por defecto
 const plantillasIniciales = (lista) =>
@@ -47,6 +51,7 @@ function App() {
   const [notasDiaGlobal, setNotasDiaGlobal] = usePersistentList(CLAVES.notasDiaGlobal);
   const [festivos, setFestivos] = usePersistentList(CLAVES.festivos);
   const [plantillas, setPlantillas] = usePersistentList(CLAVES.plantillas, plantillasIniciales);
+  const [ajustesTienda, setAjustesTienda] = usePersistentObject(CLAVES.ajustesTienda, AJUSTES_TIENDA_DEFECTO);
 
   // Fecha compartida por Planning y Festivos
   const [planningFecha, setPlanningFecha] = useState(() => new Date());
@@ -60,7 +65,7 @@ function App() {
   }
 
   function exportarDatosJSON() {
-    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas, personalizacion };
+    const payload = { empleados, turnos, ausencias, notas, notasDiaGlobal, festivos, plantillas, personalizacion, ajustesTienda };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8;",
     });
@@ -114,6 +119,9 @@ function App() {
       if (esLista(data.notasDiaGlobal)) setNotasDiaGlobal(data.notasDiaGlobal);
       if (esLista(data.festivos)) setFestivos(data.festivos);
       if (esLista(data.plantillas)) setPlantillas(data.plantillas);
+      if (data.ajustesTienda && typeof data.ajustesTienda === "object") {
+        setAjustesTienda({ ...AJUSTES_TIENDA_DEFECTO, ...data.ajustesTienda });
+      }
       if (data.personalizacion && typeof data.personalizacion === "object") {
         setPersonalizacion((v) => ({ ...v, ...data.personalizacion }));
       }
@@ -182,6 +190,8 @@ function App() {
             onBorrarEmpleado={borrarEmpleado}
             plantillas={plantillas}
             setPlantillas={setPlantillas}
+            ajustesTienda={ajustesTienda}
+            setAjustesTienda={setAjustesTienda}
           />
         )}
 
@@ -200,6 +210,7 @@ function App() {
             planningFecha={planningFecha}
             setPlanningFecha={setPlanningFecha}
             plantillas={plantillas}
+            ajustesTienda={ajustesTienda}
           />
         )}
 
@@ -213,7 +224,7 @@ function App() {
         )}
 
         {tabActiva === "ausencias" && (
-          <AusenciasTab empleados={empleados} ausencias={ausencias} setAusencias={setAusencias} />
+          <AusenciasTab empleados={empleados} ausencias={ausencias} setAusencias={setAusencias} festivos={festivos} />
         )}
 
         {tabActiva === "resumen" && (

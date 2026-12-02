@@ -10,12 +10,16 @@ function EquipoTab({
   onBorrarEmpleado,
   plantillas,
   setPlantillas,
+  ajustesTienda,
+  setAjustesTienda,
 }) {
   const [editId, setEditId] = useState(null);
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
   const [baseHoraria, setBaseHoraria] = useState("");
   const [diasSemana, setDiasSemana] = useState("5");
+  const [telefono, setTelefono] = useState("");
+  const [diasVacaciones, setDiasVacaciones] = useState("");
 
   function resetForm() {
     setEditId(null);
@@ -23,6 +27,8 @@ function EquipoTab({
     setCargo("");
     setBaseHoraria("");
     setDiasSemana("5");
+    setTelefono("");
+    setDiasVacaciones("");
   }
 
   function handleSubmit(e) {
@@ -36,7 +42,19 @@ function EquipoTab({
       alert("Base horaria no válida. Escribe las horas a la semana, por ejemplo 40 o 17,5.");
       return;
     }
-    const datos = { nombre: nombreTrim, cargo, baseHoraria: baseNum, diasSemana: Number(diasSemana) };
+    const vac = diasVacaciones === "" ? null : Number(diasVacaciones);
+    if (vac !== null && !(Number.isInteger(vac) && vac >= 0 && vac <= 60)) {
+      alert("Días de vacaciones al año no válidos (número entero, por ejemplo 22 o 30).");
+      return;
+    }
+    const datos = {
+      nombre: nombreTrim,
+      cargo,
+      baseHoraria: baseNum,
+      diasSemana: Number(diasSemana),
+      telefono: telefono.trim(),
+      diasVacaciones: vac,
+    };
 
     if (editId) {
       setEmpleados((prev) => prev.map((emp) => (emp.id === editId ? { ...emp, ...datos } : emp)));
@@ -52,6 +70,8 @@ function EquipoTab({
     setCargo(emp.cargo || "");
     setBaseHoraria(emp.baseHoraria != null ? formatoHoras(emp.baseHoraria) : "");
     setDiasSemana(String(diasSemanaEmpleado(emp)));
+    setTelefono(emp.telefono || "");
+    setDiasVacaciones(emp.diasVacaciones != null ? String(emp.diasVacaciones) : "");
   }
 
   function handleDelete(id) {
@@ -102,6 +122,21 @@ function EquipoTab({
               ))}
             </select>
           </label>
+          <label className="field">
+            Móvil (para enviarle el horario)
+            <input type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="600 123 456" />
+          </label>
+          <label className="field">
+            Días de vacaciones al año
+            <input
+              type="number"
+              min="0"
+              max="60"
+              value={diasVacaciones}
+              onChange={(e) => setDiasVacaciones(e.target.value)}
+              placeholder="Ej.: 22 o 30"
+            />
+          </label>
         </div>
         {horasPorDia && (
           <p className="muted" style={{ margin: "8px 0 0" }}>
@@ -126,13 +161,15 @@ function EquipoTab({
               <th>Cargo</th>
               <th>Base</th>
               <th>Días/semana</th>
+              <th>Vacaciones/año</th>
+              <th>Móvil</th>
               <th style={{ textAlign: "right" }}>Acciones</th>
             </tr>
           </thead>
           <tbody>
             {empleados.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={7} className="muted">
                   No hay empleados todavía.
                 </td>
               </tr>
@@ -145,6 +182,8 @@ function EquipoTab({
                 <td>{emp.cargo || ""}</td>
                 <td>{emp.baseHoraria != null ? `${formatoHoras(emp.baseHoraria)} h` : ""}</td>
                 <td>{diasSemanaEmpleado(emp)}</td>
+                <td>{emp.diasVacaciones != null ? `${emp.diasVacaciones} días` : ""}</td>
+                <td>{emp.telefono || ""}</td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                   <button className="btn btn-sm" onClick={() => handleEdit(emp)}>
                     Editar
@@ -160,6 +199,52 @@ function EquipoTab({
       </div>
 
       {plantillas && setPlantillas && <PlantillasTurno plantillas={plantillas} setPlantillas={setPlantillas} />}
+
+      {ajustesTienda && setAjustesTienda && (
+        <div className="panel" style={{ marginTop: 24 }}>
+          <div className="panel-title">Horario de la tienda y cobertura mínima</div>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Si lo activas, el Planning avisa de las franjas del horario de apertura con menos personas de las
+            necesarias.
+          </p>
+          <label className="check" style={{ marginBottom: 12 }}>
+            <input
+              type="checkbox"
+              checked={!!ajustesTienda.coberturaActiva}
+              onChange={(e) => setAjustesTienda((a) => ({ ...a, coberturaActiva: e.target.checked }))}
+            />
+            Avisar si falta gente
+          </label>
+          <div className="form-row">
+            <label className="field">
+              Apertura
+              <input
+                type="time"
+                value={ajustesTienda.apertura}
+                onChange={(e) => setAjustesTienda((a) => ({ ...a, apertura: e.target.value }))}
+              />
+            </label>
+            <label className="field">
+              Cierre
+              <input
+                type="time"
+                value={ajustesTienda.cierre}
+                onChange={(e) => setAjustesTienda((a) => ({ ...a, cierre: e.target.value }))}
+              />
+            </label>
+            <label className="field">
+              Mínimo de personas a la vez
+              <input
+                type="number"
+                min="1"
+                max="20"
+                value={ajustesTienda.minimo}
+                onChange={(e) => setAjustesTienda((a) => ({ ...a, minimo: Math.max(1, Number(e.target.value) || 1) }))}
+              />
+            </label>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatoFechaISO, parseISO } from "./utils/fechas";
 import { descargarCSV } from "./utils/csv";
+import { FESTIVOS_OFICIALES, nombreFestivoOficial } from "./data/festivosOficiales";
 
 function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha }) {
   const festivosLista = Array.isArray(festivos) ? festivos : [];
@@ -81,13 +82,16 @@ function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha })
             <button className="btn btn-icon" onClick={() => cambiar(-1)} title="Día anterior">
               ‹
             </button>
-            <b style={{ textTransform: "capitalize" }}>
-              {planningFecha.toLocaleDateString("es-ES", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}
+            <b>
+              {(() => {
+                const t = planningFecha.toLocaleDateString("es-ES", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                });
+                return t.charAt(0).toUpperCase() + t.slice(1);
+              })()}
             </b>
             <button className="btn btn-icon" onClick={() => cambiar(1)} title="Día siguiente">
               ›
@@ -101,6 +105,35 @@ function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha })
           </button>
         </div>
         {esFestivoActual && <div className="banner banner--festivo" style={{ marginTop: 12, marginBottom: 0 }}>🎉 Este día está marcado como festivo.</div>}
+      </div>
+
+      <div className="panel">
+        <div className="panel-title">Cargar festivos oficiales</div>
+        <div className="row">
+          {FESTIVOS_OFICIALES.map((g) => {
+            const nuevos = g.dias.filter((d) => !festivosLista.includes(d.fecha));
+            return (
+              <button
+                key={g.id}
+                className="btn"
+                disabled={nuevos.length === 0}
+                title={g.nota}
+                onClick={() => {
+                  if (!window.confirm(`Se añadirán ${nuevos.length} festivos de ${g.nombre}.\n(${g.nota})\n\n¿Continuar?`)) return;
+                  setFestivos((prev) => Array.from(new Set([...prev, ...nuevos.map((d) => d.fecha)])).sort());
+                }}
+              >
+                {nuevos.length === 0 ? "✓ " : "+ "}
+                {g.nombre}
+                {nuevos.length > 0 && ` (${nuevos.length})`}
+              </button>
+            );
+          })}
+        </div>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Andalucía: Decreto 84/2026 (BOJA). Sevilla: propuesta del Ayuntamiento, pendiente de publicación oficial;
+          compruébalo antes de usarlo. Si la tienda está en otro municipio, añade sus dos festivos locales a mano.
+        </p>
       </div>
 
       <div className="panel">
@@ -125,8 +158,9 @@ function FestivosTab({ festivos, setFestivos, planningFecha, setPlanningFecha })
               .slice()
               .sort()
               .map((f) => (
-                <span key={f} className="chip">
+                <span key={f} className="chip" title={nombreFestivoOficial(f) || ""}>
                   {fechaLarga(f)}
+                  {nombreFestivoOficial(f) && <span className="muted">· {nombreFestivoOficial(f)}</span>}
                   <button
                     className="chip-btn"
                     title="Quitar"

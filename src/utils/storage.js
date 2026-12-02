@@ -23,3 +23,23 @@ export function usePersistentList(clave, migrar = (x) => x) {
   }, [clave, valor]);
   return [valor, setValor];
 }
+
+/** Como usePersistentList pero para un objeto de ajustes; se mezcla con los valores por defecto. */
+export function usePersistentObject(clave, defecto) {
+  const [valor, setValor] = useState(() => {
+    try {
+      const guardado = JSON.parse(localStorage.getItem(clave) ?? "null");
+      return guardado && typeof guardado === "object" && !Array.isArray(guardado) ? { ...defecto, ...guardado } : defecto;
+    } catch {
+      return defecto;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(clave, JSON.stringify(valor));
+    } catch (err) {
+      console.error(`No se pudo guardar "${clave}"`, err);
+    }
+  }, [clave, valor]);
+  return [valor, setValor];
+}

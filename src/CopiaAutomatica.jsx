@@ -53,7 +53,9 @@ function CopiaAutomatica({ copia, onDescargar, onCerrar }) {
               )}
             </div>
             <p className="muted">
-              «Usar un archivo existente» sirve también para cargar los datos en otro ordenador o navegador.
+              <b>Para usar la app en dos ordenadores:</b> guarda el archivo en una carpeta de Google Drive (u OneDrive) y, en
+              el otro ordenador, pulsa «Usar un archivo existente» y elige ese mismo archivo. Los cambios de los dos se juntan
+              solos: la app revisa el archivo cada 20 segundos y al volver a la ventana.
             </p>
           </>
         ) : (
